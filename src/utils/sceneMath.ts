@@ -33,49 +33,49 @@ export const FRAME_HEIGHT = 810;
 
 /**
  * Hero cutout (.cut) placement in frame coordinates.
- * Image native dimensions: 517 x 1120 (exact aspect match with 392.4 x 850).
+ * Image native dimensions: 1355 x 2580 (exact aspect match with 446.4 x 850, centered at x = 718.1).
  */
 export const CUT_BOX: Rect = {
-  left: 521.9,
+  left: 494.9,
   top: 18,
-  width: 392.4,
+  width: 446.4,
   height: 850,
 };
 
 /**
- * Exact inner black display rectangle measured inside sr_hero_front_cutout.png (517 x 1120),
- * inset by 3px inside the silver lid bezel.
+ * Exact inner black display rectangle measured inside sr_hero_front_cutout_hd.webp (1355 x 2580),
+ * aligned flush inside the MacBook Pro silver bezel with the real Touch Bar keyboard deck.
  */
-export const CUT_IMAGE_W = 517;
-export const CUT_IMAGE_H = 1120;
+export const CUT_IMAGE_W = 1355;
+export const CUT_IMAGE_H = 2580;
 export const CUT_SCREEN_NORM: Rect = {
-  left: 115 / CUT_IMAGE_W,
-  top: 483 / CUT_IMAGE_H,
-  width: 291 / CUT_IMAGE_W,
-  height: 189 / CUT_IMAGE_H,
+  left: 290 / CUT_IMAGE_W,
+  top: 1262 / CUT_IMAGE_H,
+  width: 793 / CUT_IMAGE_W,
+  height: 519 / CUT_IMAGE_H,
 };
 
 /**
- * Transform origin percentages on .cut anchored at the exact geometric center of the laptop screen.
+ * Transform origin percentages on .cut anchored at the exact geometric center of the MacBook Pro screen.
  */
-export const CUT_ORIGIN_X_PCT = ((115 + 291 / 2) / CUT_IMAGE_W) * 100; // 50.3868%
-export const CUT_ORIGIN_Y_PCT = ((483 + 189 / 2) / CUT_IMAGE_H) * 100; // 51.5625%
+export const CUT_ORIGIN_X_PCT = ((290 + 793 / 2) / CUT_IMAGE_W) * 100; // 50.6642%
+export const CUT_ORIGIN_Y_PCT = ((1262 + 519 / 2) / CUT_IMAGE_H) * 100; // 58.9729%
 
 /**
- * HD Page 2 cutout (.hd-case = hd_case_subject_cutout.png, 1376 x 768) placement in 1440 x 810 frame.
- * Uniform native-aspect fit (scale = 810 / 768 = 1.0546875) with laptop screen centered at x = 720.0.
+ * HD Page 2 cutout (.hd-case = hd_case_subject_cutout.webp, 1376 x 768) placement in 1440 x 810 frame.
+ * Uniform native-aspect fit (scale = 810 / 768 = 1.0546875) with MacBook Pro screen centered at x = 720.0.
  */
 export const HD_IMAGE_W = 1376;
 export const HD_IMAGE_H = 768;
 export const HD_SCALE = FRAME_HEIGHT / HD_IMAGE_H; // 1.0546875
 export const HD_SCREEN_PX: Rect = {
-  left: 414,
-  top: 161,
-  width: 532,
-  height: 363,
+  left: 388,
+  top: 143,
+  width: 612,
+  height: 355,
 };
-export const HD_ORIGIN_X_PCT = ((HD_SCREEN_PX.left + HD_SCREEN_PX.width / 2) / HD_IMAGE_W) * 100; // 49.4186%
-export const HD_ORIGIN_Y_PCT = ((HD_SCREEN_PX.top + HD_SCREEN_PX.height / 2) / HD_IMAGE_H) * 100; // 44.5964%
+export const HD_ORIGIN_X_PCT = ((HD_SCREEN_PX.left + HD_SCREEN_PX.width / 2) / HD_IMAGE_W) * 100; // 50.4360%
+export const HD_ORIGIN_Y_PCT = ((HD_SCREEN_PX.top + HD_SCREEN_PX.height / 2) / HD_IMAGE_H) * 100; // 41.7318%
 
 export const HD_BOX: Rect = {
   left: Number((FRAME_WIDTH / 2 - (HD_SCREEN_PX.left + HD_SCREEN_PX.width / 2) * HD_SCALE).toFixed(2)),
@@ -181,9 +181,9 @@ export const PLATE_ORIGIN: Point = {
  * while maintaining seamless deep-green wall coverage edge-to-edge across all viewports.
  */
 export const CASE_PLATE_TRANSFORMS: readonly Transform2D[] = [
-  { tx: -760, ty: 24, scale: 1.14 },
-  { tx: -840, ty: 28, scale: 1.16 },
-  { tx: -720, ty: 20, scale: 1.12 },
+  { tx: -760, ty: 24, scale: 1.26 },
+  { tx: -840, ty: 28, scale: 1.28 },
+  { tx: -720, ty: 20, scale: 1.24 },
 ];
 
 export function getCasePlateTransform(caseIndex: number): Transform2D {
