@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Augusta monogram">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b3423" />
+      <stop offset="100%" stop-color="#062116" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)" />
+  <rect x="3" y="3" width="58" height="58" rx="11.5" fill="none" stroke="#cfeee0" stroke-opacity="0.28" stroke-width="1.5" />
+  <path d="M32 13 L15.5 50 H22.8 L26.2 41.8 H37.8 L41.2 50 H48.5 L32 13 Z M28.6 35.8 L32 27.2 L35.4 35.8 Z" fill="#cfeee0" />
+  <circle cx="48.5" cy="16.5" r="3.5" fill="#ffffff" />
+</svg>
