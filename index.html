@@ -1425,6 +1425,11 @@
         stepCardPhysics,
       } from '/src/utils/cardPhysics.ts';
       import { createBadge3DController } from '/src/utils/badge3d.ts';
+      import plateUrl from '/src/assets/images/studio_desk_plate_tall.jpg';
+      import caseBgUrl from '/src/assets/images/case_plate_bg.jpg';
+      import casePlateUrl from '/src/assets/images/exact_case_laptop.png';
+      import cutUrl from '/src/assets/images/sr_hero_front_cutout_hd.webp';
+      import hdCaseUrl from '/src/assets/images/hd_case_subject_cutout.webp';
 
       (function () {
         'use strict';
@@ -1440,12 +1445,12 @@
         const R2 = 'https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/aaaf/';
 
         const ASSETS = {
-          plate: '/src/assets/images/studio_desk_plate_tall.jpg',
-          caseBg: '/src/assets/images/case_plate_bg.jpg',
-          casePlate: '/src/assets/images/exact_case_laptop.png',
-          cut: '/src/assets/images/sr_hero_front_cutout_hd.webp',
-          hdCase: '/src/assets/images/hd_case_subject_cutout.webp',
-          cardPhoto: '/src/assets/images/sr_hero_front_cutout_hd.webp',
+          plate: plateUrl,
+          caseBg: caseBgUrl,
+          casePlate: casePlateUrl,
+          cut: cutUrl,
+          hdCase: hdCaseUrl,
+          cardPhoto: cutUrl,
           badge: 'https://images.higgs.ai/?default=1&output=webp&url=' + encodeURIComponent(CF + 'hf_20261111_001143_65c037e6-0768-4b12-9f17-17be132ce16b.png') + '&w=1200&q=85'
         };
 
