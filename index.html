@@ -104,21 +104,6 @@
         100% { transform: scale(1.12) translate3d(1.5%, 1.2%, 0); opacity: 1; }
       }
 
-      .medal-glint {
-        position: absolute;
-        left: 446.5px;
-        top: 718.9px;
-        width: 68px;
-        height: 68px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(255, 248, 200, .82) 0%, rgba(255, 208, 74, .34) 36%, rgba(242, 190, 62, 0) 72%);
-        opacity: 0;
-        z-index: 3;
-        pointer-events: none;
-        mix-blend-mode: screen;
-        will-change: transform, opacity;
-      }
-
       /* Subtle animated screen-edge sheen on the exact floating laptop */
       .laptop-sheen {
         position: absolute;
@@ -1245,8 +1230,7 @@
       <canvas class="studio-motes" id="studioMotes" aria-hidden="true"></canvas>
       <div class="frame d-fade" id="frame">
         <img class="case-bg" id="caseBg" alt="" aria-hidden="true" decoding="async" />
-        <img class="plate" id="plate" alt="Deep green seamless studio backdrop with running gear desk" decoding="async" />
-        <div class="medal-glint" id="medalGlint" aria-hidden="true"></div>
+        <img class="plate" id="plate" alt="Deep green seamless studio backdrop with minimalist white desk, black ribbed chair, coffee mug, and grey folders" decoding="async" />
 
         <svg class="wm pre" id="wm" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -1456,12 +1440,12 @@
         const R2 = 'https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/aaaf/';
 
         const ASSETS = {
-          plate: '/src/assets/images/hero_plate_desk_tall.jpg',
+          plate: '/src/assets/images/studio_desk_plate_tall.jpg',
           caseBg: '/src/assets/images/case_plate_bg.jpg',
           casePlate: '/src/assets/images/exact_case_laptop.png',
           cut: '/src/assets/images/sr_hero_front_cutout_hd.webp',
           hdCase: '/src/assets/images/hd_case_subject_cutout.webp',
-          cardPhoto: '/src/assets/images/sr_card_white_1797947050363.jpg',
+          cardPhoto: '/src/assets/images/sr_hero_front_cutout_hd.webp',
           badge: 'https://images.higgs.ai/?default=1&output=webp&url=' + encodeURIComponent(CF + 'hf_20261111_001143_65c037e6-0768-4b12-9f17-17be132ce16b.png') + '&w=1200&q=85'
         };
 
@@ -1500,7 +1484,6 @@
         const studioMotes = document.getElementById('studioMotes');
         const caseBg = document.getElementById('caseBg');
         const plate = document.getElementById('plate');
-        const medalGlint = document.getElementById('medalGlint');
         const wm = document.getElementById('wm');
         const cut = document.getElementById('cut');
         const hdCase = document.getElementById('hdCase');
@@ -1559,8 +1542,8 @@
           v.src = CASES[i].src;
         });
 
-        function syncScreenBox(compact) {
-          const rect = compact ? HERO_SCREEN_RECT : CASE_SCREEN_RECT;
+        function syncScreenBox() {
+          const rect = CASE_SCREEN_RECT;
           [screen, screenHit].forEach(el => {
             el.style.left = rect.left + 'px';
             el.style.top = rect.top + 'px';
@@ -1637,27 +1620,18 @@
           scriptEl.style.left = (vl + pad + 70) + 'px';
         }
 
-        function applyCaseSubjectMode(compact) {
-          syncScreenBox(compact);
-          if (compact) {
-            cancelAnims(hdCase);
-            hdCase.style.opacity = '0';
-            hdCase.style.visibility = 'hidden';
-            hdCase.style.transform = '';
-            cancelAnims(cut);
-            cut.style.visibility = 'visible';
-            cut.style.opacity = '1';
-            cut.style.transform = '';
-          } else {
-            cancelAnims(cut);
-            cut.style.opacity = '0';
-            cut.style.visibility = 'hidden';
-            cut.style.transform = toCssTransform(CASE_CUT_T);
-            cancelAnims(hdCase);
-            hdCase.style.visibility = 'visible';
-            hdCase.style.opacity = '1';
-            hdCase.style.transform = '';
-          }
+        function applyCaseSubjectMode() {
+          syncScreenBox();
+          // Always keep the FULL uncropped person (.cut) zoomed into the laptop screen on Page 2
+          // across desktop, tablet, and mobile — never swap to a cropped torso cutout!
+          cancelAnims(hdCase);
+          hdCase.style.opacity = '0';
+          hdCase.style.visibility = 'hidden';
+          hdCase.style.transform = '';
+          cancelAnims(cut);
+          cut.style.visibility = 'visible';
+          cut.style.opacity = '1';
+          cut.style.transform = toCssTransform(CASE_CUT_T);
           cancelAnims(screen);
           screen.style.opacity = '1';
           screen.style.transform = '';
@@ -1709,7 +1683,7 @@
               { duration: 4200, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }
             )
           );
-          // Subtle gimbal Ken Burns breathing on the desk + running shoes + studio scene
+          // Subtle gimbal Ken Burns breathing on the studio backdrop
           livingAnims.push(
             plate.animate(
               [
@@ -1717,19 +1691,6 @@
                 { transform: 'translate3d(-3px, -2px, 0px) scale(1.015)' }
               ],
               { duration: 7600, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }
-            )
-          );
-          // Gold running medal shimmer glint
-          livingAnims.push(
-            medalGlint.animate(
-              [
-                { opacity: 0, transform: 'scale(0.6) rotate(0deg)', offset: 0 },
-                { opacity: 0, transform: 'scale(0.6) rotate(0deg)', offset: 0.62 },
-                { opacity: 0.85, transform: 'scale(1.25) rotate(25deg)', offset: 0.78 },
-                { opacity: 0, transform: 'scale(0.7) rotate(45deg)', offset: 0.94 },
-                { opacity: 0, transform: 'scale(0.7) rotate(45deg)', offset: 1 }
-              ],
-              { duration: 5400, iterations: Infinity, easing: 'ease-in-out' }
             )
           );
           // Soft floating depth on AUGUSTA wordmark & handwritten script
@@ -1764,11 +1725,16 @@
           const compact = isMobile();
           const pT = getCasePlateTransform(cur);
           // Continuous silky cinema-camera breathing:
-          // Active foreground subject (.cut on compact/portrait, .hdCase on desktop) + live .screen stay 100% locked
-          const fgTarget = compact ? cut : hdCase;
+          // Full uncropped person (.cut at CASE_CUT_T) + live .screen float together with 0px drift
           const fgLift = compact ? -3.5 : -4.5;
           const fgOpts = { duration: 4800, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' };
           const bgOpts = { duration: 7400, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' };
+          const cutRest = toCssTransform(CASE_CUT_T);
+          const cutDrift = toCssTransform({
+            tx: CASE_CUT_T.tx,
+            ty: CASE_CUT_T.ty + fgLift,
+            scale: CASE_CUT_T.scale,
+          });
           const plateRest = toCssTransform(pT);
           const plateDrift = toCssTransform({
             tx: pT.tx - 14,
@@ -1776,13 +1742,7 @@
             scale: pT.scale,
           });
           caseFloatAnims.push(
-            fgTarget.animate(
-              [
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-                { transform: 'translate3d(0px, ' + fgLift + 'px, 0px) scale(1)' }
-              ],
-              fgOpts
-            ),
+            cut.animate([{ transform: cutRest }, { transform: cutDrift }], fgOpts),
             screen.animate(
               [
                 { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
@@ -2391,8 +2351,6 @@
           if (RM) {
             heroOut();
             place('case');
-            cancelAnims(medalGlint);
-            medalGlint.style.opacity = '0';
             await arriveCase(true);
             return;
           }
@@ -2417,7 +2375,7 @@
           playOnly(0);
           preloadVid(1);
 
-          // Slide wooden desk & items smoothly sideways completely off-screen left on all viewports
+          // Smoothly pan studio wall backdrop on Page 2 transition
           plate.style.visibility = 'visible';
           plate.style.opacity = '1';
           cancelAnims(plate);
@@ -2429,103 +2387,47 @@
             { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
           );
 
-          cancelAnims(medalGlint);
-          medalGlint.animate(
+          syncScreenBox();
+
+          // Unified across desktop, tablet, and mobile:
+          // Keep the FULL uncropped person (.cut) visible and zoom smoothly into the laptop screen
+          // while .screen stays 0.00px locked inside the laptop bezel.
+          cancelAnims(hdCase);
+          hdCase.style.opacity = '0';
+          hdCase.style.visibility = 'hidden';
+          hdCase.style.transform = '';
+
+          cancelAnims(cut);
+          cut.style.visibility = 'visible';
+          cut.style.opacity = '1';
+          cut.animate(
             [
-              { opacity: 0.4, transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-              { opacity: 0, transform: 'translate3d(-620px, 40px, 0px) scale(1.15)' }
+              { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
+              { transform: toCssTransform(CASE_CUT_T) }
             ],
-            { duration: d(850), easing: CINEMA_EASE, fill: 'forwards' }
+            { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
           );
 
-          syncScreenBox(compact);
-
-          if (compact) {
-            // Mobile & Portrait Tablet: keep FULL person visible (.cut) while frame smoothly frames full portrait
-            cancelAnims(cut);
-            cut.style.visibility = 'visible';
-            cut.style.opacity = '1';
-            cut.style.transform = '';
-
-            cancelAnims(hdCase);
-            hdCase.style.opacity = '0';
-            hdCase.style.visibility = 'hidden';
-            hdCase.style.transform = '';
-
-            cancelAnims(screen);
-            screen.style.transform = '';
-            screen.animate(
-              [
-                { opacity: 0, offset: 0 },
-                { opacity: 0, offset: 0.2 },
-                { opacity: 1, offset: 0.78 },
-                { opacity: 1, offset: 1 }
-              ],
-              { duration: dur, easing: 'cubic-bezier(0.32, 0.08, 0.24, 1)', fill: 'forwards' }
-            );
-          } else {
-            // Desktop: cinematic dolly-in & seamless crossfade into razor-sharp HD close-up
-            cancelAnims(cut);
-            cut.style.visibility = 'visible';
-            cut.style.opacity = '1';
-            cut.animate(
-              [
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-                { transform: toCssTransform(CASE_CUT_T) }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            cut.animate(
-              [
-                { opacity: 1, offset: 0 },
-                { opacity: 1, offset: 0.48 },
-                { opacity: 0, offset: 0.80 },
-                { opacity: 0, offset: 1 }
-              ],
-              { duration: dur, easing: 'ease-out', fill: 'forwards' }
-            );
-
-            cancelAnims(hdCase);
-            hdCase.style.visibility = 'visible';
-            hdCase.style.opacity = '0';
-            hdCase.animate(
-              [
-                { transform: toCssTransform(HERO_SCREEN_T) },
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            hdCase.animate(
-              [
-                { opacity: 0, offset: 0 },
-                { opacity: 0, offset: 0.34 },
-                { opacity: 1, offset: 0.72 },
-                { opacity: 1, offset: 1 }
-              ],
-              { duration: dur, easing: 'ease-out', fill: 'forwards' }
-            );
-
-            cancelAnims(screen);
-            screen.style.opacity = '1';
-            screen.animate(
-              [
-                { transform: toCssTransform(HERO_SCREEN_T) },
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            screen.animate(
-              [
-                { opacity: 0, offset: 0 },
-                { opacity: 0, offset: 0.16 },
-                { opacity: 0.35, offset: 0.40 },
-                { opacity: 0.82, offset: 0.65 },
-                { opacity: 1, offset: 0.84 },
-                { opacity: 1, offset: 1 }
-              ],
-              { duration: dur, easing: 'cubic-bezier(0.32, 0.08, 0.24, 1)', fill: 'forwards' }
-            );
-          }
+          cancelAnims(screen);
+          screen.style.opacity = '1';
+          screen.animate(
+            [
+              { transform: toCssTransform(HERO_SCREEN_T) },
+              { transform: 'translate3d(0px, 0px, 0px) scale(1)' }
+            ],
+            { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
+          );
+          screen.animate(
+            [
+              { opacity: 0, offset: 0 },
+              { opacity: 0, offset: 0.16 },
+              { opacity: 0.35, offset: 0.40 },
+              { opacity: 0.82, offset: 0.65 },
+              { opacity: 1, offset: 0.84 },
+              { opacity: 1, offset: 1 }
+            ],
+            { duration: dur, easing: 'cubic-bezier(0.32, 0.08, 0.24, 1)', fill: 'forwards' }
+          );
 
           cancelAnims(laptopGlow);
           laptopGlow.animate(
@@ -2550,9 +2452,6 @@
 
           applyCaseSubjectMode(isMobile());
 
-          cancelAnims(medalGlint);
-          medalGlint.style.opacity = '0';
-
           cancelAnims(laptopGlow);
           laptopGlow.style.opacity = '0';
 
@@ -2575,7 +2474,7 @@
 
           caseFloatAnims.forEach(a => a.cancel());
           caseFloatAnims = [];
-          cut.style.transform = isMobile() ? '' : toCssTransform(CASE_CUT_T);
+          cut.style.transform = toCssTransform(CASE_CUT_T);
           hdCase.style.transform = '';
           screen.style.transform = '';
 
@@ -2650,7 +2549,7 @@
           frame.classList.add('glide');
           place('hero');
 
-          // Slide wooden desk & items smoothly sideways right back into Hero composition
+          // Pan studio backdrop smoothly back to Hero composition
           plate.style.visibility = 'visible';
           plate.style.opacity = '1';
           cancelAnims(plate);
@@ -2662,78 +2561,41 @@
             { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
           );
 
-          if (compact) {
-            cancelAnims(screen);
-            screen.animate(
-              [{ opacity: 1 }, { opacity: 0 }],
-              { duration: d(520), easing: 'ease-out', fill: 'forwards' }
-            );
-            cancelAnims(hdCase);
-            hdCase.style.opacity = '0';
-            hdCase.style.visibility = 'hidden';
-            cancelAnims(cut);
-            cut.style.visibility = 'visible';
-            cut.style.opacity = '1';
-            cut.style.transform = '';
-          } else {
-            cancelAnims(screen);
-            screen.animate(
-              [
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-                { transform: toCssTransform(HERO_SCREEN_T) }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            screen.animate(
-              [
-                { opacity: 1, offset: 0 },
-                { opacity: 0.72, offset: 0.28 },
-                { opacity: 0.18, offset: 0.60 },
-                { opacity: 0, offset: 0.84 },
-                { opacity: 0, offset: 1 }
-              ],
-              { duration: dur, easing: 'cubic-bezier(0.32, 0.08, 0.24, 1)', fill: 'forwards' }
-            );
+          // Unified across desktop, tablet, and mobile: zoom full uncropped person (.cut) back out to Hero
+          cancelAnims(hdCase);
+          hdCase.style.opacity = '0';
+          hdCase.style.visibility = 'hidden';
+          hdCase.style.transform = '';
 
-            cancelAnims(hdCase);
-            hdCase.style.opacity = '1';
-            hdCase.animate(
-              [
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
-                { transform: toCssTransform(HERO_SCREEN_T) }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            hdCase.animate(
-              [
-                { opacity: 1, offset: 0 },
-                { opacity: 1, offset: 0.22 },
-                { opacity: 0, offset: 0.56 },
-                { opacity: 0, offset: 1 }
-              ],
-              { duration: dur, easing: 'ease-out', fill: 'forwards' }
-            );
+          cancelAnims(screen);
+          screen.animate(
+            [
+              { transform: 'translate3d(0px, 0px, 0px) scale(1)' },
+              { transform: toCssTransform(HERO_SCREEN_T) }
+            ],
+            { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
+          );
+          screen.animate(
+            [
+              { opacity: 1, offset: 0 },
+              { opacity: 0.72, offset: 0.28 },
+              { opacity: 0.18, offset: 0.60 },
+              { opacity: 0, offset: 0.84 },
+              { opacity: 0, offset: 1 }
+            ],
+            { duration: dur, easing: 'cubic-bezier(0.32, 0.08, 0.24, 1)', fill: 'forwards' }
+          );
 
-            cancelAnims(cut);
-            cut.style.visibility = 'visible';
-            cut.style.opacity = '0';
-            cut.animate(
-              [
-                { transform: toCssTransform(CASE_CUT_T) },
-                { transform: 'translate3d(0px, 0px, 0px) scale(1)' }
-              ],
-              { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
-            );
-            cut.animate(
-              [
-                { opacity: 0, offset: 0 },
-                { opacity: 0, offset: 0.18 },
-                { opacity: 1, offset: 0.52 },
-                { opacity: 1, offset: 1 }
-              ],
-              { duration: dur, easing: 'ease-out', fill: 'forwards' }
-            );
-          }
+          cancelAnims(cut);
+          cut.style.visibility = 'visible';
+          cut.style.opacity = '1';
+          cut.animate(
+            [
+              { transform: toCssTransform(CASE_CUT_T) },
+              { transform: 'translate3d(0px, 0px, 0px) scale(1)' }
+            ],
+            { duration: dur, easing: CINEMA_EASE, fill: 'forwards' }
+          );
 
           await wait(d(320));
           heroIn();

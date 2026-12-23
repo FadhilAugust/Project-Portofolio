@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import cardPhotoUrl from '../assets/images/sr_card_white_1797947050363.jpg';
+import cardPhotoUrl from '../assets/images/sr_hero_front_cutout_hd.webp';
 import {
   CardRenderTransforms,
   LANYARD_ANCHOR_X,
@@ -54,48 +54,49 @@ function createMoodyStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Text
   });
   envScene.add(new THREE.Mesh(roomGeo, roomMat));
 
-  // Focused warm-white upper-right softbox (creates crisp silver chrome highlight band)
-  const keyBoxGeo = new THREE.PlaneGeometry(7.0, 12.5);
-  const keyBoxMat = new THREE.MeshBasicMaterial({ color: 0xfff8ec, side: THREE.DoubleSide });
+  // Focused warm-silver upper-right softbox (creates sculpted chrome highlights without blowing out flat faces)
+  const keyBoxGeo = new THREE.PlaneGeometry(7.5, 13.0);
+  const keyBoxMat = new THREE.MeshBasicMaterial({ color: 0xdce8e2, side: THREE.DoubleSide });
   const keyBox = new THREE.Mesh(keyBoxGeo, keyBoxMat);
-  keyBox.position.set(8.2, 5.2, 7.5);
+  keyBox.position.set(8.4, 5.4, 7.2);
   keyBox.lookAt(0, 0, 0);
   envScene.add(keyBox);
 
-  // Secondary subtle silver front-right strip so curved chrome clasp & D-ring read unmistakably metallic
-  const frontStripGeo = new THREE.PlaneGeometry(3.6, 10.0);
-  const frontStripMat = new THREE.MeshBasicMaterial({ color: 0xe2efe8, side: THREE.DoubleSide });
+  // Secondary brushed-silver front-right strip for smooth tonal gradation across clasp bevels & D-ring
+  const frontStripGeo = new THREE.PlaneGeometry(4.2, 10.5);
+  const frontStripMat = new THREE.MeshBasicMaterial({ color: 0xbaccc3, side: THREE.DoubleSide });
   const frontStrip = new THREE.Mesh(frontStripGeo, frontStripMat);
-  frontStrip.position.set(3.4, 3.6, 10.6);
+  frontStrip.position.set(3.8, 3.8, 10.6);
   frontStrip.lookAt(0, 0, 0);
   envScene.add(frontStrip);
 
-  // Narrow cool-emerald left rim strip (carves deep dark shadow valley between reflections)
-  const rimBoxGeo = new THREE.PlaneGeometry(2.8, 12.0);
-  const rimBoxMat = new THREE.MeshBasicMaterial({ color: 0x9ae8c4, side: THREE.DoubleSide });
+  // Narrow cool-emerald left rim strip (carves metallic edge separation)
+  const rimBoxGeo = new THREE.PlaneGeometry(3.2, 12.0);
+  const rimBoxMat = new THREE.MeshBasicMaterial({ color: 0x86d6b0, side: THREE.DoubleSide });
   const rimBox = new THREE.Mesh(rimBoxGeo, rimBoxMat);
   rimBox.position.set(-9.4, 2.2, 3.4);
   rimBox.lookAt(0, 0, 0);
   envScene.add(rimBox);
 
   // Overhead subtle accent strip
-  const topBoxGeo = new THREE.PlaneGeometry(7.2, 2.6);
-  const topBoxMat = new THREE.MeshBasicMaterial({ color: 0xdff2e8, side: THREE.DoubleSide });
+  const topBoxGeo = new THREE.PlaneGeometry(7.2, 2.8);
+  const topBoxMat = new THREE.MeshBasicMaterial({ color: 0xcbe0d5, side: THREE.DoubleSide });
   const topBox = new THREE.Mesh(topBoxGeo, topBoxMat);
   topBox.position.set(1.5, 10.5, 3.2);
   topBox.lookAt(0, 0, 0);
   envScene.add(topBox);
 
-  // Dark obsidian negative-fill cards in front & below for dramatic metallic dark-steel shadow contrast
+  // Deep gunmetal-emerald negative-fill cards for rich brushed-steel tonal roll-off (no harsh pitch-black clipping)
   const negFillGeo = new THREE.PlaneGeometry(9.5, 13.5);
-  const negFillMat = new THREE.MeshBasicMaterial({ color: 0x010604, side: THREE.DoubleSide });
+  const negFillMat = new THREE.MeshBasicMaterial({ color: 0x15251d, side: THREE.DoubleSide });
   const negFront = new THREE.Mesh(negFillGeo, negFillMat);
-  negFront.position.set(-1.5, -1.8, 9.5);
+  negFront.position.set(-1.8, -1.6, 9.6);
   negFront.lookAt(0, 0, 0);
   envScene.add(negFront);
 
   const negFloorGeo = new THREE.PlaneGeometry(20, 20);
-  const negFloor = new THREE.Mesh(negFloorGeo, negFillMat);
+  const negFloorMat = new THREE.MeshBasicMaterial({ color: 0x0c1812, side: THREE.DoubleSide });
+  const negFloor = new THREE.Mesh(negFloorGeo, negFloorMat);
   negFloor.position.set(0, -10.5, 0);
   negFloor.rotation.x = -Math.PI / 2;
   envScene.add(negFloor);
@@ -117,6 +118,7 @@ function createMoodyStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Text
   negFillGeo.dispose();
   negFillMat.dispose();
   negFloorGeo.dispose();
+  negFloorMat.dispose();
 
   return rt.texture;
 }
@@ -155,26 +157,26 @@ function createCircleHolePath(cx: number, cy: number, r: number): THREE.Path {
   return p;
 }
 
-function createDropShadowTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 256, 512);
-
-  const grad = ctx.createRadialGradient(128, 256, 26, 128, 256, 128);
-  grad.addColorStop(0, 'rgba(1, 10, 6, 0.62)');
-  grad.addColorStop(0.55, 'rgba(2, 14, 8, 0.36)');
-  grad.addColorStop(1, 'rgba(2, 14, 8, 0)');
-  ctx.save();
-  ctx.scale(1, 1.9);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 270);
-  ctx.restore();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+/**
+ * Subtle brushed-metal micro-grain texture for chrome & satin stainless hardware.
+ * All shadow & falloff comes directly from real 3D Three.js lighting + PCF shadow mapping.
+ */
+function createBrushedMetalTexture(): THREE.CanvasTexture {
+  const mCanvas = document.createElement('canvas');
+  mCanvas.width = 128;
+  mCanvas.height = 128;
+  const mctx = mCanvas.getContext('2d')!;
+  mctx.fillStyle = '#d8e0dc';
+  mctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 2) {
+    mctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
+    mctx.fillRect(0, y, 128, 1);
+  }
+  const metalShadeTex = new THREE.CanvasTexture(mCanvas);
+  metalShadeTex.colorSpace = THREE.SRGBColorSpace;
+  metalShadeTex.wrapS = THREE.RepeatWrapping;
+  metalShadeTex.wrapT = THREE.RepeatWrapping;
+  return metalShadeTex;
 }
 
 /**
@@ -253,14 +255,15 @@ function createWovenStrapTextures(maxAniso: number): {
     cctx.fillRect(0, 0, size, size);
 
     if (withCuffAO) {
-      // Bar-tack seam shadow + deep contact shadow where the metal D-ring wraps the bottom fold
+      // Seamless transition at cuff top -> subtle stitch-groove shading -> deep organic wrap shadow into D-ring
       const aoGrad = cctx.createLinearGradient(0, 0, 0, size);
-      aoGrad.addColorStop(0.0, 'rgba(8, 18, 14, 0.38)');
-      aoGrad.addColorStop(0.14, 'rgba(8, 18, 14, 0.04)');
-      aoGrad.addColorStop(0.23, 'rgba(6, 16, 12, 0.42)');
-      aoGrad.addColorStop(0.34, 'rgba(8, 18, 14, 0.08)');
-      aoGrad.addColorStop(0.68, 'rgba(8, 18, 14, 0.14)');
-      aoGrad.addColorStop(1.0, 'rgba(4, 12, 9, 0.72)');
+      aoGrad.addColorStop(0.0, 'rgba(8, 18, 14, 0.04)');
+      aoGrad.addColorStop(0.14, 'rgba(8, 18, 14, 0.03)');
+      aoGrad.addColorStop(0.24, 'rgba(6, 16, 12, 0.24)');
+      aoGrad.addColorStop(0.35, 'rgba(8, 18, 14, 0.05)');
+      aoGrad.addColorStop(0.66, 'rgba(8, 18, 14, 0.10)');
+      aoGrad.addColorStop(0.88, 'rgba(5, 14, 10, 0.36)');
+      aoGrad.addColorStop(1.0, 'rgba(3, 10, 7, 0.64)');
       cctx.fillStyle = aoGrad;
       cctx.fillRect(0, 0, size, size);
 
@@ -392,12 +395,12 @@ function paintFrontCardCanvas(
   if (portraitImg && portraitImg.complete && portraitImg.naturalWidth > 0) {
     const iw = portraitImg.naturalWidth;
     const ih = portraitImg.naturalHeight;
-    const scale = Math.max(phW / iw, phH / ih) * 1.12;
+    const scale = (phW / iw) * 1.32;
     const dw = iw * scale;
     const dh = ih * scale;
     const dx = phX + (phW - dw) / 2;
-    const dy = phY - 12;
-    ctx.filter = 'contrast(1.14) brightness(0.93) saturate(1.06)';
+    const dy = phY + 14;
+    ctx.filter = 'contrast(1.12) brightness(0.95) saturate(1.06)';
     ctx.drawImage(portraitImg, dx, dy, dw, dh);
     ctx.filter = 'none';
   } else {
@@ -586,8 +589,7 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   renderer.toneMappingExposure = 0.94;
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
 
   const canvas = renderer.domElement;
   canvas.style.width = '100%';
@@ -603,25 +605,15 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   const envTex = createMoodyStudioEnvironment(renderer);
   scene.environment = envTex;
 
-  // Dramatic 3-point moody studio lighting rig (sculpted front-right key + deep left shadow + emerald rim)
-  const hemiLight = new THREE.HemisphereLight(0xd4eee1, 0x03110a, 0.44);
+  // Clean 3-point studio lighting rig (no cast shadows on lanyard)
+  const hemiLight = new THREE.HemisphereLight(0xd4eee1, 0x03110a, 0.48);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.72);
-  keyLight.position.set(460, 420, 560);
-  if (!isSoftwareGl) {
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 100;
-    keyLight.shadow.camera.far = 2200;
-    keyLight.shadow.camera.left = -650;
-    keyLight.shadow.camera.right = 650;
-    keyLight.shadow.camera.top = 650;
-    keyLight.shadow.camera.bottom = -650;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 2.0;
-  }
+  const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.85);
+  keyLight.castShadow = false;
+  keyLight.position.set(360, 260, 820);
   scene.add(keyLight);
+  scene.add(keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(0x4f9978, 0.24);
   fillLight.position.set(-660, -140, 240);
@@ -650,7 +642,7 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
   const { strapColorMap, strapBumpMap, cuffColorMap, cuffBumpMap } = createWovenStrapTextures(maxAniso);
-  const dropShadowTex = createDropShadowTexture();
+  const metalShadeTex = createBrushedMetalTexture();
 
   const strapMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -678,20 +670,22 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
     metalness: 0.0,
   });
 
-  // High-contrast brushed chrome steel (bright silver studio highlights + deep dark-steel shadows)
+  // High-contrast satin-brushed chrome steel
   const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xd0dad5,
-    metalness: 0.94,
-    roughness: 0.2,
-    envMapIntensity: 1.85,
+    color: 0xc2cdc8,
+    map: metalShadeTex,
+    metalness: 0.92,
+    roughness: 0.26,
+    envMapIntensity: 1.55,
   });
 
   // Satin brushed stainless steel for trigger, clasp gate, rivet & grommets
   const satinSteelMat = new THREE.MeshStandardMaterial({
     color: 0x9aa6a0,
-    metalness: 0.9,
-    roughness: 0.3,
-    envMapIntensity: 1.5,
+    map: metalShadeTex,
+    metalness: 0.88,
+    roughness: 0.34,
+    envMapIntensity: 1.4,
   });
 
   // Deep recessed gunmetal shadow metal for swivel bearing axle & recessed creases
@@ -700,20 +694,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
     metalness: 0.88,
     roughness: 0.38,
     envMapIntensity: 0.65,
-  });
-
-  const aoShadowMat = new THREE.MeshBasicMaterial({
-    color: 0x020a06,
-    transparent: true,
-    opacity: 0.62,
-    depthWrite: false,
-  });
-
-  const dropShadowMat = new THREE.MeshBasicMaterial({
-    map: dropShadowTex,
-    transparent: true,
-    opacity: 0.82,
-    depthWrite: false,
   });
 
   // Thick PVC card side-edge & bevel material (sculpted anodized silver-slate edge + emerald core)
@@ -731,29 +711,29 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
     envMapIntensity: 1.2,
   });
 
-  // Sculpted frosted-clear polycarbonate outer badge holder casing (crisp crystal highlights + shadow bevels)
+  // Sculpted frosted-clear polycarbonate outer badge holder casing (crisp crystal highlights + solid bevels)
   const pouchHeaderMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd8e5de,
-    roughness: 0.14,
+    color: 0xc8dad1,
+    roughness: 0.16,
     metalness: 0.1,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.56,
     depthWrite: false,
-    envMapIntensity: 1.65,
+    envMapIntensity: 1.55,
   });
 
   const pouchRimMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe0ece6,
-    roughness: 0.12,
+    color: 0xd2e2da,
+    roughness: 0.14,
     metalness: 0.12,
     clearcoat: 1.0,
     clearcoatRoughness: 0.05,
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.68,
     depthWrite: false,
-    envMapIntensity: 1.75,
+    envMapIntensity: 1.65,
   });
 
   const pouchWindowMat = new THREE.MeshPhysicalMaterial({
@@ -823,28 +803,20 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   scene.add(rootGroup);
 
   // =========================================================================
-  // PART 1: Elastic 3D Woven Lanyard Strap (y = 0 .. -264)
+  // PART 1: Elastic 3D Woven Lanyard Strap (y = +40 .. -264)
   // =========================================================================
   const fabricGroup = new THREE.Group();
   rootGroup.add(fabricGroup);
 
-  const strapLen = LANYARD_STRAP_END_Y + 4;
+  const strapOverhang = 40;
+  const strapLen = LANYARD_STRAP_END_Y + 4 + strapOverhang;
   const strapGeo = new THREE.BoxGeometry(74, strapLen, 6.0, 1, 1, 1);
-  strapGeo.translate(0, -strapLen / 2, 0);
+  strapGeo.translate(0, strapOverhang - strapLen / 2, 0);
   const strapMesh = new THREE.Mesh(strapGeo, strapMat);
-  strapMesh.castShadow = true;
-  strapMesh.receiveShadow = true;
   fabricGroup.add(strapMesh);
 
-  // Cast shadow trailing slightly left behind the woven strap
-  const strapBackShadowGeo = new THREE.PlaneGeometry(92, strapLen);
-  strapBackShadowGeo.translate(-14, -strapLen / 2, -16);
-  const strapBackShadow = new THREE.Mesh(strapBackShadowGeo, dropShadowMat);
-  strapBackShadow.renderOrder = 0;
-  fabricGroup.add(strapBackShadow);
-
   const selvedgeGeo = new THREE.CylinderGeometry(3.0, 3.0, strapLen, 10);
-  selvedgeGeo.translate(0, -strapLen / 2, 0);
+  selvedgeGeo.translate(0, strapOverhang - strapLen / 2, 0);
   const leftSelvedge = new THREE.Mesh(selvedgeGeo, strapMat);
   leftSelvedge.position.x = -37;
   const rightSelvedge = new THREE.Mesh(selvedgeGeo, strapMat);
@@ -862,16 +834,12 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   const cuffGeo = new THREE.BoxGeometry(75.5, cuffH, 11.0);
   const cuffMesh = new THREE.Mesh(cuffGeo, cuffMat);
   cuffMesh.position.y = cuffTopY - cuffH / 2;
-  cuffMesh.castShadow = true;
-  cuffMesh.receiveShadow = true;
   ringGroup.add(cuffMesh);
 
   const foldWrapGeo = new THREE.CylinderGeometry(5.9, 5.9, 75.5, 16);
   foldWrapGeo.rotateZ(Math.PI / 2);
   const foldWrapMesh = new THREE.Mesh(foldWrapGeo, cuffMat);
   foldWrapMesh.position.y = cuffTopY - cuffH;
-  foldWrapMesh.castShadow = true;
-  foldWrapMesh.receiveShadow = true;
   ringGroup.add(foldWrapMesh);
 
   const stitchGeo = new THREE.BoxGeometry(62, 3.0, 12.0);
@@ -881,18 +849,12 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   stitchBar2.position.y = cuffTopY - 21;
   ringGroup.add(stitchBar1, stitchBar2);
 
-  // Ambient occlusion contact shadow right under the folded cuff where the chrome D-ring meets the fabric
-  const cuffShadowGeo = new THREE.PlaneGeometry(76, 15);
-  const cuffShadowFront = new THREE.Mesh(cuffShadowGeo, aoShadowMat);
-  cuffShadowFront.position.set(0, cuffTopY - cuffH - 3.5, 6.1);
-  ringGroup.add(cuffShadowFront);
-
-  // Soft cast shadow behind D-ring + swivel assembly
-  const hwShadowGeo = new THREE.PlaneGeometry(116, 150);
-  const hwShadow = new THREE.Mesh(hwShadowGeo, dropShadowMat);
-  hwShadow.position.set(-14, 34, -18);
-  hwShadow.renderOrder = 0;
-  ringGroup.add(hwShadow);
+  // Recessed solid dark fold-underside sleeve inside the fabric wrap (zero floating translucent smudge!)
+  const foldShadowGeo = new THREE.CylinderGeometry(5.6, 5.6, 74.5, 14);
+  foldShadowGeo.rotateZ(Math.PI / 2);
+  const foldShadowMesh = new THREE.Mesh(foldShadowGeo, swivelAxleMat);
+  foldShadowMesh.position.set(0, cuffTopY - cuffH - 1.6, -1.2);
+  ringGroup.add(foldShadowMesh);
 
   const dRingCurve = new THREE.CatmullRomCurve3(
     [
@@ -913,8 +875,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   );
   const dRingGeo = new THREE.TubeGeometry(dRingCurve, 44, 5.4, 16, false);
   const dRingMesh = new THREE.Mesh(dRingGeo, chromeMat);
-  dRingMesh.castShadow = true;
-  dRingMesh.receiveShadow = true;
   ringGroup.add(dRingMesh);
 
   const upperCollarProfile = [
@@ -931,8 +891,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   ];
   const upperCollarGeo = new THREE.LatheGeometry(upperCollarProfile, 32);
   const upperCollarMesh = new THREE.Mesh(upperCollarGeo, chromeMat);
-  upperCollarMesh.castShadow = true;
-  upperCollarMesh.receiveShadow = true;
   ringGroup.add(upperCollarMesh);
 
   const rivetGrooveGeo = new THREE.CylinderGeometry(12.2, 12.2, 2.2, 24);
@@ -954,12 +912,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   pouchGroup.rotation.order = 'ZXY';
   rootGroup.add(pouchGroup);
 
-  const cardBackShadowGeo = new THREE.PlaneGeometry(370, 640);
-  const cardBackShadow = new THREE.Mesh(cardBackShadowGeo, dropShadowMat);
-  cardBackShadow.position.set(-20, -320, -28);
-  cardBackShadow.renderOrder = 0;
-  pouchGroup.add(cardBackShadow);
-
   const lowerCollarProfile = [
     new THREE.Vector2(0.01, -1.6),
     new THREE.Vector2(15.4, -1.6),
@@ -971,8 +923,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   ];
   const lowerCollarGeo = new THREE.LatheGeometry(lowerCollarProfile, 32);
   const lowerCollarMesh = new THREE.Mesh(lowerCollarGeo, chromeMat);
-  lowerCollarMesh.castShadow = true;
-  lowerCollarMesh.receiveShadow = true;
   pouchGroup.add(lowerCollarMesh);
 
   const neckGrooveGeo = new THREE.CylinderGeometry(13.8, 13.8, 2.4, 24);
@@ -999,8 +949,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   });
   claspBodyGeo.translate(0, 0, -5.75);
   const claspBodyMesh = new THREE.Mesh(claspBodyGeo, chromeMat);
-  claspBodyMesh.castShadow = true;
-  claspBodyMesh.receiveShadow = true;
   pouchGroup.add(claspBodyMesh);
 
   const triggerShape = new THREE.Shape();
@@ -1019,8 +967,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   });
   triggerGeo.translate(0, 0, -3.75);
   const triggerMesh = new THREE.Mesh(triggerGeo, satinSteelMat);
-  triggerMesh.castShadow = true;
-  triggerMesh.receiveShadow = true;
   pouchGroup.add(triggerMesh);
 
   const rivetOuterGeo = new THREE.CylinderGeometry(7.2, 7.2, 21.6, 20);
@@ -1052,8 +998,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   );
   const hookGeo = new THREE.TubeGeometry(hookCurve, 36, 5.5, 16, false);
   const hookMesh = new THREE.Mesh(hookGeo, chromeMat);
-  hookMesh.castShadow = true;
-  hookMesh.receiveShadow = true;
   pouchGroup.add(hookMesh);
 
   const gateCurve = new THREE.CatmullRomCurve3([
@@ -1063,8 +1007,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   ]);
   const gateGeo = new THREE.TubeGeometry(gateCurve, 12, 4.5, 12, false);
   const gateMesh = new THREE.Mesh(gateGeo, satinSteelMat);
-  gateMesh.castShadow = true;
-  gateMesh.receiveShadow = true;
   pouchGroup.add(gateMesh);
 
   // =========================================================================
@@ -1157,8 +1099,6 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
   });
   cardBodyGeo.translate(0, cardCenterY, -cardCoreDepth / 2);
   const cardBodyMesh = new THREE.Mesh(cardBodyGeo, cardEdgeMat);
-  cardBodyMesh.castShadow = true;
-  cardBodyMesh.receiveShadow = true;
   cardBodyMesh.renderOrder = 1;
   pouchGroup.add(cardBodyMesh);
 
@@ -1193,14 +1133,12 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
 
   const frontFaceMesh = new THREE.Mesh(faceGeo, frontFaceMat);
   frontFaceMesh.position.set(0, cardCenterY, faceZ);
-  frontFaceMesh.receiveShadow = true;
   frontFaceMesh.renderOrder = 2;
   pouchGroup.add(frontFaceMesh);
 
   const backFaceMesh = new THREE.Mesh(faceGeo, backFaceMat);
   backFaceMesh.rotation.y = Math.PI;
   backFaceMesh.position.set(0, cardCenterY, -faceZ);
-  backFaceMesh.receiveShadow = true;
   backFaceMesh.renderOrder = 2;
   pouchGroup.add(backFaceMesh);
 
@@ -1223,8 +1161,17 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
 
       const pinScreenX = anchor.left + LANYARD_ANCHOR_X * anchor.scale;
       const pinScreenY = anchor.top;
-      rootGroup.position.set(pinScreenX - vpW / 2, vpH / 2 - pinScreenY, 0);
-      rootGroup.scale.setScalar(anchor.scale);
+      const rootX = pinScreenX - vpW / 2;
+      const rootY = vpH / 2 - pinScreenY;
+      const s = anchor.scale;
+      rootGroup.position.set(rootX, rootY, 0);
+      rootGroup.scale.setScalar(s);
+
+      // Keep studio keyLight aimed smoothly at the badge across drag/scale (no shadows cast)
+      const targetX = rootX + tr.pouchX * 0.45 * s;
+      const targetY = rootY - (480 + tr.pouchY * 0.45) * s;
+      keyLight.target.position.set(targetX, targetY, 0);
+      keyLight.position.set(targetX + 360 * s, targetY + 260 * s, 820 * s);
 
       const strapRotZ = -THREE.MathUtils.degToRad(tr.strapAngleDeg);
       const ringRotZ = -THREE.MathUtils.degToRad(tr.ringAngleDeg);
@@ -1234,8 +1181,8 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
 
       fabricGroup.rotation.z = strapRotZ;
       fabricGroup.scale.set(1, tr.fabricScaleY, 1);
-      strapColorMap.repeat.y = 2.4 * tr.fabricScaleY;
-      strapBumpMap.repeat.y = 2.4 * tr.fabricScaleY;
+      strapColorMap.repeat.y = 2.75 * tr.fabricScaleY;
+      strapBumpMap.repeat.y = 2.75 * tr.fabricScaleY;
 
       ringGroup.position.set(tr.ringX, -(LANYARD_SWIVEL_Y + tr.ringY), 0);
       ringGroup.rotation.z = ringRotZ;
@@ -1278,7 +1225,7 @@ export function createBadge3DController(container: HTMLElement): Badge3DControll
       strapBumpMap.dispose();
       cuffColorMap.dispose();
       cuffBumpMap.dispose();
-      dropShadowTex.dispose();
+      metalShadeTex.dispose();
       frontTex.dispose();
       backTex.dispose();
       scene.traverse(obj => {

@@ -104,21 +104,33 @@ export function getRectCenter(r: Rect): Point {
 }
 
 /**
- * Exact Page 2 (.screen) box in 1440x810 frame coordinates, locked 1:1 with the HD laptop bezel.
+ * Target center of the zoomed laptop screen on Page 2 in 1440x810 frame coordinates.
  */
-export function getCaseScreenRect(): Rect {
-  return {
-    left: Number((HD_BOX.left + HD_SCREEN_PX.left * HD_SCALE).toFixed(2)),
-    top: Number((HD_BOX.top + HD_SCREEN_PX.top * HD_SCALE).toFixed(2)),
-    width: Number((HD_SCREEN_PX.width * HD_SCALE).toFixed(2)),
-    height: Number((HD_SCREEN_PX.height * HD_SCALE).toFixed(2)),
-  };
-}
+export const CASE_SCREEN_CENTER: Point = {
+  x: FRAME_WIDTH / 2,
+  y: 368,
+};
 
 /**
- * Scale factor aligning Hero .cut zoom curve cleanly into the HD .hd-case close-up.
+ * Scale factor zooming the full uncropped person (.cut) smoothly into the laptop screen on Page 2.
  */
 export const CASE_CUT_SCALE = 2.6;
+
+/**
+ * Exact Page 2 (.screen) box in 1440x810 frame coordinates, locked 0.00px to the zoomed .cut laptop bezel
+ * so the full uncropped person never gets replaced by a chopped torso cutout.
+ */
+export function getCaseScreenRect(): Rect {
+  const heroScreen = getHeroScreenRect();
+  const width = Number((heroScreen.width * CASE_CUT_SCALE).toFixed(2));
+  const height = Number((heroScreen.height * CASE_CUT_SCALE).toFixed(2));
+  return {
+    left: Number((CASE_SCREEN_CENTER.x - width / 2).toFixed(2)),
+    top: Number((CASE_SCREEN_CENTER.y - height / 2).toFixed(2)),
+    width,
+    height,
+  };
+}
 
 export function getCaseCutTransform(): Transform2D {
   const heroCenter = getRectCenter(getHeroScreenRect());
@@ -145,11 +157,11 @@ export function getHeroScreenTransform(): Transform2D {
 }
 
 /**
- * Tall wide seamless desk & studio wall (.plate = hero_plate_desk_tall.jpg, 2400 x 1956)
+ * Tall wide seamless deep-green studio wall & left-side desk backdrop (.plate = studio_desk_plate_tall.jpg, 2400 x 1956)
  * placed at left: 0, top: -1073.125 with transform-origin at (720, 1478.125) inside the plate
- * (= (720, 405) in frame coordinates). Extra height on top eliminates horizontal seams on
- * portrait tablet/mobile viewports; extra width on the right allows full sideways off-screen
- * desk sliding with zero right-edge seam.
+ * (= (720, 405) in frame coordinates). Features the minimalist white desk, black ribbed leather
+ * office chair, ceramic mug, and stacked grey folders on the left (`x <= 600px`), with extra
+ * seamless wall above and to the right for zero seams on portrait viewports and Page 2 slides.
  */
 export const PLATE_BOX: Rect = {
   left: 0,
@@ -164,10 +176,9 @@ export const PLATE_ORIGIN: Point = {
 };
 
 /**
- * Page 2 background desk & items sideways slide transforms per case study index.
- * Slides the wooden table, sneakers, wheel, bottle, medal, exhaust pipe, and trekking poles
- * smoothly sideways completely off-screen left across all previews (desktop, tablet, mobile)
- * while maintaining seamless forest-green wall coverage edge-to-edge.
+ * Page 2 background desk & studio wall sideways slide transforms per case study index,
+ * sliding the white desk, black chair, mug, and grey folders cleanly off-screen left
+ * while maintaining seamless deep-green wall coverage edge-to-edge across all viewports.
  */
 export const CASE_PLATE_TRANSFORMS: readonly Transform2D[] = [
   { tx: -760, ty: 24, scale: 1.14 },
@@ -242,20 +253,21 @@ export function computePose(
     return { x, y, s, W, H, mobile: true };
   }
 
-  // Page 2 (Case) on mobile & portrait tablet: show FULL person (.cut: head at y=22, jeans to y=868)
-  // cleanly below ticket + description with zero top/bottom/side mid-air cut-off.
+  // Page 2 (Case) on mobile & portrait tablet: ZOOM right into the laptop screen so the portfolio video
+  // fills ~84-88% of viewport width cleanly between the top ticket/description and bottom controls,
+  // while keeping the full uncropped person (.cut) naturally extending past viewport edges.
+  const caseScreen = getCaseScreenRect();
+  const caseCenter = getRectCenter(caseScreen);
   const topMargin = W >= 640 ? 64 : 52;
-  const uiBottom = topMargin + ticketHeight + 12 + Math.max(52, descHeight) + 14;
-  const availH = Math.max(260, H - uiBottom);
-  const headTopFrame = 22;
-  const visibleBottomFrame = 775;
-  const sVert = availH / (visibleBottomFrame - headTopFrame);
-  const sHoriz = (W - 12) / CUT_BOX.width;
-  const s = Math.max(0.42, Math.min(sVert, sHoriz));
-  const x = W / 2 - 720 * s;
-  // Keep head top >= uiBottom and ensure jeans (y=868) always reach the bottom edge of the viewport
-  const yTopAligned = uiBottom - headTopFrame * s;
-  const yBottomFloor = H - 868 * s;
-  const y = Math.max(yTopAligned, yBottomFloor);
+  const uiTop = topMargin + ticketHeight + 12 + Math.max(52, descHeight) + 16;
+  const bottomReserve = W >= 640 ? 104 : 92;
+  const availH = Math.max(220, H - uiTop - bottomReserve);
+  const availCenterY = uiTop + availH / 2;
+  const targetWidthRatio = W >= 640 ? 0.84 : 0.88;
+  const sHoriz = (W * targetWidthRatio) / caseScreen.width;
+  const sVert = (availH * 0.72) / caseScreen.height;
+  const s = Math.max(0.48, Math.min(sHoriz, sVert));
+  const x = W / 2 - caseCenter.x * s;
+  const y = availCenterY - caseCenter.y * s;
   return { x, y, s, W, H, mobile: true };
 }

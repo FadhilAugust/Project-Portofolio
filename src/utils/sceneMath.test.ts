@@ -25,21 +25,17 @@ import {
   lerpTransform,
 } from './sceneMath';
 
-test('HD cutout, .cut, and .screen share 0.00px center lock across every transition frame p in 0..1', () => {
+test('Full uncropped .cut and .screen share 0.00px center and size lock across every transition frame p in 0..1', () => {
   const heroScreen = getHeroScreenRect();
   const caseScreen = getCaseScreenRect();
   const cutOrigin = {
     x: CUT_BOX.left + (CUT_BOX.width * CUT_ORIGIN_X_PCT) / 100,
     y: CUT_BOX.top + (CUT_BOX.height * CUT_ORIGIN_Y_PCT) / 100,
   };
-  const hdOrigin = {
-    x: HD_BOX.left + (HD_BOX.width * HD_ORIGIN_X_PCT) / 100,
-    y: HD_BOX.top + (HD_BOX.height * HD_ORIGIN_Y_PCT) / 100,
-  };
   const screenOrigin = getRectCenter(caseScreen);
 
-  assert.ok(Math.abs(hdOrigin.x - screenOrigin.x) < 0.1, `hdOrigin.x=${hdOrigin.x} vs screenOrigin.x=${screenOrigin.x}`);
-  assert.ok(Math.abs(hdOrigin.y - screenOrigin.y) < 0.1, `hdOrigin.y=${hdOrigin.y} vs screenOrigin.y=${screenOrigin.y}`);
+  assert.ok(Math.abs(caseScreen.width - heroScreen.width * CASE_CUT_SCALE) < 0.05);
+  assert.ok(Math.abs(caseScreen.height - heroScreen.height * CASE_CUT_SCALE) < 0.05);
 
   const cutStart = { tx: 0, ty: 0, scale: 1 };
   const cutEnd = getCaseCutTransform();
@@ -52,20 +48,17 @@ test('HD cutout, .cut, and .screen share 0.00px center lock across every transit
 
     const cutC = applyTransformPoint(getRectCenter(heroScreen), cutT, cutOrigin);
     const screenC = applyTransformPoint(screenOrigin, screenT, screenOrigin);
-    const hdC = applyTransformPoint(hdOrigin, screenT, hdOrigin);
 
     assert.ok(Math.abs(cutC.x - screenC.x) < 0.05, `p=${p} cut vs screen center.x drift`);
     assert.ok(Math.abs(cutC.y - screenC.y) < 0.05, `p=${p} cut vs screen center.y drift`);
-    assert.ok(Math.abs(hdC.x - screenC.x) < 0.1, `p=${p} hd vs screen center.x drift`);
-    assert.ok(Math.abs(hdC.y - screenC.y) < 0.1, `p=${p} hd vs screen center.y drift`);
   }
 });
 
-test('Tall wide desk plate slides all desk & items completely off-screen left on Page 2 with full wall coverage', () => {
+test('Seamless studio desk plate slides left desk & chair off-screen on Page 2 with full wall coverage', () => {
   CASE_PLATE_TRANSFORMS.forEach((t, i) => {
-    // Rightmost edge of wooden table (x=660) must slide completely off-screen left (< -50)
-    const tableRightEnd = applyTransformPoint({ x: 660, y: 627 }, t, PLATE_ORIGIN);
-    assert.ok(tableRightEnd.x < -50, `Case ${i} desk right edge must be off-screen left, got x=${tableRightEnd.x}`);
+    // Rightmost edge of white desk (x=600) must slide completely off-screen left (< -50)
+    const deskRightEnd = applyTransformPoint({ x: 600, y: 650 }, t, PLATE_ORIGIN);
+    assert.ok(deskRightEnd.x < -50, `Case ${i} desk right edge must be off-screen left, got x=${deskRightEnd.x}`);
 
     // Plate must cover 100% of 1440x810 desktop stage with zero exposed edges
     const tl = applyTransformPoint({ x: PLATE_BOX.left, y: PLATE_BOX.top }, t, PLATE_ORIGIN);
@@ -79,7 +72,7 @@ test('Tall wide desk plate slides all desk & items completely off-screen left on
   });
 });
 
-test('computePose frames full unclipped person and seamless background across desktop, tablet, and mobile', () => {
+test('computePose frames Hero and zooms into laptop screen on Page 2 across desktop, tablet, and mobile', () => {
   assert.equal(isCompactViewport(1440, 900), false);
   assert.equal(isCompactViewport(1024, 768), false);
   assert.equal(isCompactViewport(768, 1024), true);
@@ -90,6 +83,8 @@ test('computePose frames full unclipped person and seamless background across de
   assert.equal(deskCase.mobile, false);
   assert.equal(deskCase.y, 0);
   assert.equal(CASE_CUT_SCALE, 2.6);
+
+  const caseScreen = getCaseScreenRect();
 
   for (const [W, H, tH, dH] of [
     [768, 1024, 152, 60],
@@ -105,18 +100,23 @@ test('computePose frames full unclipped person and seamless background across de
 
     const c = computePose('case', W, H, tH, dH);
     assert.equal(c.mobile, true);
-    // Full person head (y=22) must sit cleanly below top UI, jeans (y=868) must reach bottom edge H,
-    // and person width must fit within viewport width (zero horizontal clipping!)
-    const headTop = c.y + 22 * c.s;
-    const jeansBot = c.y + 868 * c.s;
-    const cutLeft = c.x + CUT_BOX.left * c.s;
-    const cutRight = c.x + (CUT_BOX.left + CUT_BOX.width) * c.s;
-    assert.ok(headTop >= 200, `Case ${W}x${H} headTop=${headTop} should sit cleanly below ticket/desc`);
-    assert.ok(jeansBot >= H - 1, `Case ${W}x${H} jeansBot=${jeansBot} must reach viewport bottom ${H}`);
-    assert.ok(cutLeft >= 0 && cutRight <= W, `Case ${W}x${H} person [${cutLeft}, ${cutRight}] must fit width ${W}`);
+    // Page 2 zooms into the laptop screen: rendered screen width fills 75%-92% of viewport width
+    // and sits cleanly inside viewport vertically between top UI and bottom controls
+    const screenW = caseScreen.width * c.s;
+    const screenTop = c.y + caseScreen.top * c.s;
+    const screenBot = c.y + (caseScreen.top + caseScreen.height) * c.s;
+    assert.ok(
+      screenW >= W * 0.72 && screenW <= W * 0.94,
+      `Case ${W}x${H} zoomed screen width ${screenW} should fill 72%-94% of ${W}`
+    );
+    assert.ok(screenTop >= 250, `Case ${W}x${H} screenTop=${screenTop} must sit below top ticket/desc`);
+    assert.ok(screenBot <= H - 80, `Case ${W}x${H} screenBot=${screenBot} must sit above bottom nav`);
 
-    // Plate top on Page 2 must also cover <= 0 (zero horizontal seam!)
+    // Plate top & bottom on Page 2 must cover full viewport with zero seams
     const casePlateTop = c.y + applyTransformPoint({ x: 0, y: PLATE_BOX.top }, CASE_PLATE_TRANSFORMS[0], PLATE_ORIGIN).y * c.s;
+    const casePlateBot =
+      c.y + applyTransformPoint({ x: 0, y: PLATE_BOX.top + PLATE_BOX.height }, CASE_PLATE_TRANSFORMS[0], PLATE_ORIGIN).y * c.s;
     assert.ok(casePlateTop <= 0, `Case ${W}x${H} plate top must cover y=0, got ${casePlateTop}`);
+    assert.ok(casePlateBot >= H, `Case ${W}x${H} plate bottom must cover H=${H}, got ${casePlateBot}`);
   }
 });
