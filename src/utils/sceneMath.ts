@@ -1,0 +1,261 @@
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Transform2D {
+  tx: number;
+  ty: number;
+  scale: number;
+}
+
+export interface PoseResult {
+  x: number;
+  y: number;
+  s: number;
+  W: number;
+  H: number;
+  mobile: boolean;
+}
+
+/**
+ * Scene frame dimensions (16:9 logical stage coordinates).
+ */
+export const FRAME_WIDTH = 1440;
+export const FRAME_HEIGHT = 810;
+
+/**
+ * Hero cutout (.cut) placement in frame coordinates.
+ * Image native dimensions: 517 x 1120 (exact aspect match with 392.4 x 850).
+ */
+export const CUT_BOX: Rect = {
+  left: 521.9,
+  top: 18,
+  width: 392.4,
+  height: 850,
+};
+
+/**
+ * Exact inner black display rectangle measured inside sr_hero_front_cutout.png (517 x 1120),
+ * inset by 3px inside the silver lid bezel.
+ */
+export const CUT_IMAGE_W = 517;
+export const CUT_IMAGE_H = 1120;
+export const CUT_SCREEN_NORM: Rect = {
+  left: 115 / CUT_IMAGE_W,
+  top: 483 / CUT_IMAGE_H,
+  width: 291 / CUT_IMAGE_W,
+  height: 189 / CUT_IMAGE_H,
+};
+
+/**
+ * Transform origin percentages on .cut anchored at the exact geometric center of the laptop screen.
+ */
+export const CUT_ORIGIN_X_PCT = ((115 + 291 / 2) / CUT_IMAGE_W) * 100; // 50.3868%
+export const CUT_ORIGIN_Y_PCT = ((483 + 189 / 2) / CUT_IMAGE_H) * 100; // 51.5625%
+
+/**
+ * HD Page 2 cutout (.hd-case = hd_case_subject_cutout.png, 1376 x 768) placement in 1440 x 810 frame.
+ * Uniform native-aspect fit (scale = 810 / 768 = 1.0546875) with laptop screen centered at x = 720.0.
+ */
+export const HD_IMAGE_W = 1376;
+export const HD_IMAGE_H = 768;
+export const HD_SCALE = FRAME_HEIGHT / HD_IMAGE_H; // 1.0546875
+export const HD_SCREEN_PX: Rect = {
+  left: 414,
+  top: 161,
+  width: 532,
+  height: 363,
+};
+export const HD_ORIGIN_X_PCT = ((HD_SCREEN_PX.left + HD_SCREEN_PX.width / 2) / HD_IMAGE_W) * 100; // 49.4186%
+export const HD_ORIGIN_Y_PCT = ((HD_SCREEN_PX.top + HD_SCREEN_PX.height / 2) / HD_IMAGE_H) * 100; // 44.5964%
+
+export const HD_BOX: Rect = {
+  left: Number((FRAME_WIDTH / 2 - (HD_SCREEN_PX.left + HD_SCREEN_PX.width / 2) * HD_SCALE).toFixed(2)),
+  top: 0,
+  width: Number((HD_IMAGE_W * HD_SCALE).toFixed(2)),
+  height: FRAME_HEIGHT,
+};
+
+/**
+ * Compute the hero-pose laptop screen rectangle in 1440x810 frame coordinates.
+ */
+export function getHeroScreenRect(): Rect {
+  return {
+    left: CUT_BOX.left + CUT_BOX.width * CUT_SCREEN_NORM.left,
+    top: CUT_BOX.top + CUT_BOX.height * CUT_SCREEN_NORM.top,
+    width: CUT_BOX.width * CUT_SCREEN_NORM.width,
+    height: CUT_BOX.height * CUT_SCREEN_NORM.height,
+  };
+}
+
+export function getRectCenter(r: Rect): Point {
+  return {
+    x: r.left + r.width / 2,
+    y: r.top + r.height / 2,
+  };
+}
+
+/**
+ * Exact Page 2 (.screen) box in 1440x810 frame coordinates, locked 1:1 with the HD laptop bezel.
+ */
+export function getCaseScreenRect(): Rect {
+  return {
+    left: Number((HD_BOX.left + HD_SCREEN_PX.left * HD_SCALE).toFixed(2)),
+    top: Number((HD_BOX.top + HD_SCREEN_PX.top * HD_SCALE).toFixed(2)),
+    width: Number((HD_SCREEN_PX.width * HD_SCALE).toFixed(2)),
+    height: Number((HD_SCREEN_PX.height * HD_SCALE).toFixed(2)),
+  };
+}
+
+/**
+ * Scale factor aligning Hero .cut zoom curve cleanly into the HD .hd-case close-up.
+ */
+export const CASE_CUT_SCALE = 2.6;
+
+export function getCaseCutTransform(): Transform2D {
+  const heroCenter = getRectCenter(getHeroScreenRect());
+  const caseCenter = getRectCenter(getCaseScreenRect());
+  return {
+    tx: Number((caseCenter.x - heroCenter.x).toFixed(3)),
+    ty: Number((caseCenter.y - heroCenter.y).toFixed(3)),
+    scale: CASE_CUT_SCALE,
+  };
+}
+
+/**
+ * Transform applied to .screen and .hd-case at Hero pose (t = 0) so both lock cleanly
+ * to the held laptop screen at every interpolated frame of the Hero <-> Page 2 zoom.
+ */
+export function getHeroScreenTransform(): Transform2D {
+  const heroCenter = getRectCenter(getHeroScreenRect());
+  const caseCenter = getRectCenter(getCaseScreenRect());
+  return {
+    tx: Number((heroCenter.x - caseCenter.x).toFixed(3)),
+    ty: Number((heroCenter.y - caseCenter.y).toFixed(3)),
+    scale: Number((1 / CASE_CUT_SCALE).toFixed(6)),
+  };
+}
+
+/**
+ * Tall wide seamless desk & studio wall (.plate = hero_plate_desk_tall.jpg, 2400 x 1956)
+ * placed at left: 0, top: -1073.125 with transform-origin at (720, 1478.125) inside the plate
+ * (= (720, 405) in frame coordinates). Extra height on top eliminates horizontal seams on
+ * portrait tablet/mobile viewports; extra width on the right allows full sideways off-screen
+ * desk sliding with zero right-edge seam.
+ */
+export const PLATE_BOX: Rect = {
+  left: 0,
+  top: -1073.125,
+  width: 2400,
+  height: 1956.25,
+};
+
+export const PLATE_ORIGIN: Point = {
+  x: 720,
+  y: 405,
+};
+
+/**
+ * Page 2 background desk & items sideways slide transforms per case study index.
+ * Slides the wooden table, sneakers, wheel, bottle, medal, exhaust pipe, and trekking poles
+ * smoothly sideways completely off-screen left across all previews (desktop, tablet, mobile)
+ * while maintaining seamless forest-green wall coverage edge-to-edge.
+ */
+export const CASE_PLATE_TRANSFORMS: readonly Transform2D[] = [
+  { tx: -760, ty: 24, scale: 1.14 },
+  { tx: -840, ty: 28, scale: 1.16 },
+  { tx: -720, ty: 20, scale: 1.12 },
+];
+
+export function getCasePlateTransform(caseIndex: number): Transform2D {
+  const idx = ((caseIndex % CASE_PLATE_TRANSFORMS.length) + CASE_PLATE_TRANSFORMS.length) % CASE_PLATE_TRANSFORMS.length;
+  return CASE_PLATE_TRANSFORMS[idx];
+}
+
+/**
+ * Transform a point in frame coordinates under `translate3d(tx, ty, 0) scale(scale)` around `origin`.
+ */
+export function applyTransformPoint(pt: Point, t: Transform2D, origin: Point): Point {
+  return {
+    x: origin.x + t.tx + (pt.x - origin.x) * t.scale,
+    y: origin.y + t.ty + (pt.y - origin.y) * t.scale,
+  };
+}
+
+/**
+ * Linearly interpolate between two Transform2D states (matches Web Animations API 2-keyframe interpolation).
+ */
+export function lerpTransform(a: Transform2D, b: Transform2D, p: number): Transform2D {
+  return {
+    tx: a.tx + (b.tx - a.tx) * p,
+    ty: a.ty + (b.ty - a.ty) * p,
+    scale: a.scale + (b.scale - a.scale) * p,
+  };
+}
+
+/**
+ * Format a Transform2D into a GPU-composited CSS transform string.
+ */
+export function toCssTransform(t: Transform2D): string {
+  return `translate3d(${t.tx}px, ${t.ty}px, 0px) scale(${t.scale})`;
+}
+
+/**
+ * Compact portrait layout applies to mobile phones and portrait tablets (<= 820px or portrait <= 1024px).
+ */
+export function isCompactViewport(W: number, H: number): boolean {
+  return W <= 820 || (W <= 1024 && H > W);
+}
+
+/**
+ * Compute stage frame pose for desktop landscape vs mobile & portrait tablet viewports.
+ * On compact/portrait viewports, BOTH Hero and Page 2 frame the FULL person (head to jeans)
+ * without mid-air horizontal clipping.
+ */
+export function computePose(
+  mode: 'hero' | 'case',
+  W: number,
+  H: number,
+  ticketHeight = 150,
+  descHeight = 64
+): PoseResult {
+  const compact = isCompactViewport(W, H);
+  if (!compact) {
+    const cover = Math.max(W / FRAME_WIDTH, H / FRAME_HEIGHT);
+    const x = (W - FRAME_WIDTH * cover) / 2;
+    const y = mode === 'hero' ? 0 : (H - FRAME_HEIGHT * cover) / 2;
+    return { x, y, s: cover, W, H, mobile: false };
+  }
+
+  if (mode === 'hero') {
+    const s = Math.min(W / 600, (0.64 * H) / FRAME_HEIGHT);
+    const x = W / 2 - 720 * s;
+    const y = H - 800 * s;
+    return { x, y, s, W, H, mobile: true };
+  }
+
+  // Page 2 (Case) on mobile & portrait tablet: show FULL person (.cut: head at y=22, jeans to y=868)
+  // cleanly below ticket + description with zero top/bottom/side mid-air cut-off.
+  const topMargin = W >= 640 ? 64 : 52;
+  const uiBottom = topMargin + ticketHeight + 12 + Math.max(52, descHeight) + 14;
+  const availH = Math.max(260, H - uiBottom);
+  const headTopFrame = 22;
+  const visibleBottomFrame = 775;
+  const sVert = availH / (visibleBottomFrame - headTopFrame);
+  const sHoriz = (W - 12) / CUT_BOX.width;
+  const s = Math.max(0.42, Math.min(sVert, sHoriz));
+  const x = W / 2 - 720 * s;
+  // Keep head top >= uiBottom and ensure jeans (y=868) always reach the bottom edge of the viewport
+  const yTopAligned = uiBottom - headTopFrame * s;
+  const yBottomFloor = H - 868 * s;
+  const y = Math.max(yTopAligned, yBottomFloor);
+  return { x, y, s, W, H, mobile: true };
+}
