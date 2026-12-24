@@ -1197,6 +1197,10 @@
         touch-action: auto;
       }
 
+      body.comments-open .studio-ambient {
+        animation-play-state: paused;
+      }
+
       /* Portrait Tablet refinements (640px..1024px portrait) */
       @media (min-width: 640px) and (max-width: 820px), (min-width: 640px) and (max-width: 1024px) and (orientation: portrait) {
         .tag {
@@ -1920,6 +1924,13 @@
               cardLoopActive = false;
               return;
             }
+            if (document.body.classList.contains('comments-open')) {
+              cardLastTs = ts;
+              cardLoopId = setTimeout(() => {
+                if (cardLoopActive && mode === 'hero') frameTick(performance.now());
+              }, 180);
+              return;
+            }
             const elapsed = Math.min(0.14, Math.max(0.001, (ts - cardLastTs) / 1000));
             cardLastTs = ts;
             let rem = elapsed;
@@ -1998,6 +2009,7 @@
           let lastTs = 0;
           function tick(ts) {
             requestAnimationFrame(tick);
+            if (document.body.classList.contains('comments-open')) return;
             if (ts - lastTs < 33) return;
             lastTs = ts;
             t += 0.028;

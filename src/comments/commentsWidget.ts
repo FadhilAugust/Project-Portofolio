@@ -198,19 +198,70 @@ export function initCommentsWidget(
   titleEl.id = 'cmDrawerTitle';
   const subEl = createEl(
     'p',
-    '',
+    'cm-subtitle',
     'Tinggalkan kesan, pertanyaan, atau rencana kolaborasi. Alamat email Anda dijaga kerahasiaannya.'
   );
   titleWrap.append(titleEl, subEl);
 
   const headerActions = createEl('div', 'cm-header-actions');
-  const themeBtn = createEl('button', 'cm-icon-btn', theme === 'dark' ? 'Terang' : 'Gelap');
+
+  const createThemeSvg = (kind: 'sun' | 'moon'): SVGSVGElement => {
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', `cm-theme-svg is-${kind}`);
+    if (kind === 'sun') {
+      const circle = document.createElementNS(svgNS, 'circle');
+      circle.setAttribute('cx', '12');
+      circle.setAttribute('cy', '12');
+      circle.setAttribute('r', '4');
+      svg.appendChild(circle);
+      const rays = [
+        'M12 2v2',
+        'M12 20v2',
+        'm4.93 4.93 1.41 1.41',
+        'm17.66 17.66 1.41 1.41',
+        'M2 12h2',
+        'M20 12h2',
+        'm6.34 17.66-1.41 1.41',
+        'm19.07 4.93-1.41 1.41',
+      ];
+      rays.forEach(d => {
+        const p = document.createElementNS(svgNS, 'path');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+      });
+    } else {
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z');
+      svg.appendChild(path);
+    }
+    return svg;
+  };
+
+  const themeBtn = createEl('button', 'cm-icon-btn cm-theme-toggle');
   themeBtn.type = 'button';
-  themeBtn.setAttribute('aria-label', 'Ubah tema panel komentar');
+  const syncThemeBtnLabel = () => {
+    const label = theme === 'dark' ? 'Ubah ke tema terang' : 'Ubah ke tema gelap';
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.title = label;
+    themeBtn.setAttribute('aria-pressed', String(theme === 'light'));
+  };
+  syncThemeBtnLabel();
+  const themeIconStage = createEl('span', 'cm-theme-icon');
+  themeIconStage.setAttribute('aria-hidden', 'true');
+  themeIconStage.append(createThemeSvg('sun'), createThemeSvg('moon'));
+  themeBtn.appendChild(themeIconStage);
 
   const closeBtn = createEl('button', 'cm-icon-btn', '✕');
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', 'Tutup panel komentar');
+  closeBtn.title = 'Tutup';
 
   headerActions.append(themeBtn, closeBtn);
   header.append(titleWrap, headerActions);
@@ -283,14 +334,20 @@ export function initCommentsWidget(
     }
   }
 
+  let lastPublicSyncAt = 0;
+
   async function fetchPublicComments(): Promise<void> {
     if (!config.showPublicComments) return;
-    listLoading = true;
+    lastPublicSyncAt = Date.now();
+    listLoading = publicComments.length === 0;
     listError = '';
     if (activeTab === 'list') renderBody();
 
     try {
-      const res = await fetch(apiBase, { headers: { Accept: 'application/json' } });
+      const res = await fetch(apiBase, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { comments?: PublicComment[] };
       publicComments = Array.isArray(data.comments) ? data.comments : [];
@@ -1105,7 +1162,9 @@ export function initCommentsWidget(
     tabWrite.setAttribute('aria-selected', String(nextTab === 'write'));
     tabList.setAttribute('aria-selected', String(nextTab === 'list'));
     renderBody();
-    if (nextTab === 'moderate' && adminToken) {
+    if (nextTab === 'list') {
+      fetchPublicComments();
+    } else if (nextTab === 'moderate' && adminToken) {
       fetchAdminComments();
     }
   }
@@ -1141,18 +1200,33 @@ export function initCommentsWidget(
   tabWrite.addEventListener('click', () => setTab('write'));
   tabList.addEventListener('click', () => setTab('list'));
 
-  // Private owner moderation trigger via #moderasi hash (not displayed to public visitors)
-  const checkModerationHash = () => {
-    if (window.location.hash.toLowerCase() === '#moderasi') {
+  // Hash triggers: #komentar-publik (from email ACC confirmation) and private #moderasi
+  const checkUrlHash = () => {
+    const h = window.location.hash.toLowerCase();
+    if (h === '#moderasi') {
       open('moderate');
+    } else if (h === '#komentar-publik' && config.showPublicComments) {
+      open('list');
     }
   };
-  window.addEventListener('hashchange', checkModerationHash);
+  window.addEventListener('hashchange', checkUrlHash);
+
+  // Auto-sync public comments when returning to the portfolio tab after approving in email
+  const syncOnReturn = () => {
+    if (document.visibilityState === 'hidden') return;
+    if (Date.now() - lastPublicSyncAt < 2500) return;
+    fetchPublicComments();
+  };
+  window.addEventListener('focus', syncOnReturn);
+  document.addEventListener('visibilitychange', syncOnReturn);
 
   themeBtn.addEventListener('click', () => {
     theme = theme === 'dark' ? 'light' : 'dark';
     root.dataset.commentsTheme = theme;
-    themeBtn.textContent = theme === 'dark' ? 'Terang' : 'Gelap';
+    syncThemeBtnLabel();
+    themeBtn.classList.remove('is-pulsing');
+    void themeBtn.offsetWidth;
+    themeBtn.classList.add('is-pulsing');
     try {
       localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch {
@@ -1169,7 +1243,7 @@ export function initCommentsWidget(
   });
 
   // Initial background load of live comment count
-  refreshStatus().then(checkModerationHash);
+  refreshStatus().then(checkUrlHash);
   fetchPublicComments();
 
   return {

@@ -51,10 +51,46 @@ function getClientIp(req: Request): string {
   return req.socket.remoteAddress || 'unknown';
 }
 
+function isLocalHost(host: string): boolean {
+  const clean = host.toLowerCase().split(':')[0];
+  return clean === 'localhost' || clean === '127.0.0.1' || clean === '0.0.0.0' || clean === '::1';
+}
+
 function getBaseUrl(req: Request): string {
-  const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol || 'http';
-  const host = (req.headers['x-forwarded-host'] as string) || req.get('host') || `localhost:${PORT}`;
-  return `${proto}://${host}`;
+  const configuredPublicUrl = (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  if (configuredPublicUrl && /^https?:\/\//i.test(configuredPublicUrl)) {
+    return configuredPublicUrl;
+  }
+
+  const rawProto = typeof req.headers['x-forwarded-proto'] === 'string'
+    ? req.headers['x-forwarded-proto'].split(',')[0].trim()
+    : req.protocol || 'http';
+  const rawHost = typeof req.headers['x-forwarded-host'] === 'string'
+    ? req.headers['x-forwarded-host'].split(',')[0].trim()
+    : (req.get('host') || '').trim();
+
+  if (rawHost && !isLocalHost(rawHost)) {
+    const safeProto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'https';
+    return `${safeProto}://${rawHost}`;
+  }
+
+  const envAppUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (envAppUrl && /^https?:\/\//i.test(envAppUrl)) {
+    return envAppUrl;
+  }
+
+  return `http://${rawHost || `localhost:${PORT}`}`;
+}
+
+function getRequestOriginUrl(req: Request): string {
+  const rawProto = typeof req.headers['x-forwarded-proto'] === 'string'
+    ? req.headers['x-forwarded-proto'].split(',')[0].trim()
+    : req.protocol || 'http';
+  const rawHost = typeof req.headers['x-forwarded-host'] === 'string'
+    ? req.headers['x-forwarded-host'].split(',')[0].trim()
+    : (req.get('host') || `localhost:${PORT}`).trim();
+  const safeProto = rawProto === 'http' || rawProto === 'https' ? rawProto : 'http';
+  return `${safeProto}://${rawHost}`;
 }
 
 function getBearerToken(req: Request): string | null {
@@ -67,8 +103,9 @@ function applyCors(req: Request, res: Response): void {
   const origin = req.headers.origin;
   if (!origin) return;
   const normalized = origin.replace(/\/$/, '');
-  const selfOrigin = getBaseUrl(req).replace(/\/$/, '');
-  if (normalized === selfOrigin || ALLOWED_ORIGINS.has(normalized)) {
+  const selfOrigin = getRequestOriginUrl(req).replace(/\/$/, '');
+  const publicOrigin = getBaseUrl(req).replace(/\/$/, '');
+  if (normalized === selfOrigin || normalized === publicOrigin || ALLOWED_ORIGINS.has(normalized)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -103,6 +140,7 @@ async function dispatchOwnerEmailViaFormSubmit(
   comment: StoredComment,
   approveUrl: string,
   rejectUrl: string,
+  moderationPanelUrl: string,
   refererUrl: string
 ): Promise<{ delivered: boolean; channel: 'formsubmit'; note?: string }> {
   // Hardcoded trusted host (FormSubmit) — never accepts user-controlled URLs
@@ -122,8 +160,9 @@ async function dispatchOwnerEmailViaFormSubmit(
         'Halaman / Proyek': `${comment.project}${comment.pageUrl ? ` (${comment.pageUrl})` : ''}`,
         Timestamp: timestamp,
         'Isi Komentar': comment.message,
-        'Setujui & Tampilkan Publik': approveUrl,
-        'Tolak / Arsipkan': rejectUrl,
+        'ACC & Tampilkan Publik (Klik Link)': approveUrl,
+        'Tolak / Sembunyikan (Klik Link)': rejectUrl,
+        'Panel Moderasi (Alternatif)': moderationPanelUrl,
         _replyto: comment.email,
         _subject: `[Komentar Portofolio] ${comment.fullName} — ${comment.project}`,
         _template: 'table',
@@ -153,8 +192,10 @@ async function notifyOwnerOfComment(
 ): Promise<{ delivered: boolean; channel: 'resend' | 'formsubmit'; note?: string }> {
   const baseUrl = getBaseUrl(req);
   const { approveToken, rejectToken } = store.createModerationTokens(comment.id);
-  const approveUrl = `${baseUrl}/api/comments/moderate?id=${encodeURIComponent(comment.id)}&action=approve&token=${approveToken}`;
-  const rejectUrl = `${baseUrl}/api/comments/moderate?id=${encodeURIComponent(comment.id)}&action=reject&token=${rejectToken}`;
+  // Path-based URLs (no ? or & characters) prevent email clients / FormSubmit from breaking or escaping query strings
+  const approveUrl = `${baseUrl}/api/comments/acc/${encodeURIComponent(comment.id)}/${encodeURIComponent(approveToken)}`;
+  const rejectUrl = `${baseUrl}/api/comments/tolak/${encodeURIComponent(comment.id)}/${encodeURIComponent(rejectToken)}`;
+  const moderationPanelUrl = `${baseUrl}${BASE_PATH}/#moderasi`;
   const formattedTime = formatWibAndUtc(comment.createdAt);
 
   if (RESEND_API_KEY) {
@@ -179,8 +220,8 @@ async function notifyOwnerOfComment(
               </table>
               <div style="background:#f2f8f5;border:1px solid #d7e8df;border-radius:8px;padding:14px 16px;margin-bottom:20px;white-space:pre-wrap;">${escapeHtml(comment.message)}</div>
               <div>
-                <a href="${approveUrl}" style="display:inline-block;background:#0b5d3b;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13px;margin-right:8px;">Setujui &amp; Tampilkan Publik</a>
-                <a href="${rejectUrl}" style="display:inline-block;background:#f3e4e4;color:#8e1e1e;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13px;">Tolak / Arsipkan</a>
+                <a href="${approveUrl}" style="display:inline-block;background:#0b5d3b;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13px;margin-right:8px;">ACC &amp; Tampilkan Publik</a>
+                <a href="${rejectUrl}" style="display:inline-block;background:#f3e4e4;color:#8e1e1e;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:13px;">Tolak / Sembunyikan</a>
               </div>
             </div>
           </div>
@@ -195,14 +236,21 @@ async function notifyOwnerOfComment(
         '',
         comment.message,
         '',
-        `Setujui: ${approveUrl}`,
-        `Tolak: ${rejectUrl}`,
+        `ACC & Tampilkan Publik: ${approveUrl}`,
+        `Tolak / Sembunyikan: ${rejectUrl}`,
+        `Panel Moderasi: ${moderationPanelUrl}`,
       ].join('\n'),
     });
     return { delivered: true, channel: 'resend' };
   }
 
-  return dispatchOwnerEmailViaFormSubmit(comment, approveUrl, rejectUrl, `${baseUrl}${BASE_PATH}/`);
+  return dispatchOwnerEmailViaFormSubmit(
+    comment,
+    approveUrl,
+    rejectUrl,
+    moderationPanelUrl,
+    `${baseUrl}${BASE_PATH}/`
+  );
 }
 
 function buildCommentsRouter(): express.Router {
@@ -356,38 +404,132 @@ function buildCommentsRouter(): express.Router {
     });
   });
 
-  // Signed one-click email moderation link
+  function renderModerationPage(opts: {
+    status: number;
+    kicker: string;
+    title: string;
+    bodyHtml: string;
+    portfolioHref: string;
+    ctaLabel?: string;
+  }): string {
+    const cta = opts.ctaLabel
+      ? `<div style="margin-top:20px;"><a href="${escapeHtml(opts.portfolioHref)}" style="display:inline-block;background:#cfeee0;color:#062116;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:700;font-size:13.5px;">${escapeHtml(opts.ctaLabel)}</a></div>`
+      : '';
+    return `<!doctype html>
+<html lang="id"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${escapeHtml(opts.title)} — Augusta Studio</title></head>
+<body style="font-family:Inter,system-ui,-apple-system,sans-serif;background:#062116;color:#f3faf6;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box;">
+  <main style="width:100%;max-width:500px;background:#0c2e1f;border:1px solid rgba(207,238,224,0.22);border-radius:10px;padding:26px;box-shadow:0 20px 50px rgba(0,0,0,0.36);">
+    <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#9edbc0;">${escapeHtml(opts.kicker)}</p>
+    <h1 style="margin:0 0 12px;font-size:21px;line-height:1.25;">${escapeHtml(opts.title)}</h1>
+    ${opts.bodyHtml}
+    ${cta}
+  </main>
+</body></html>`;
+  }
+
+  function handleSignedEmailModeration(
+    req: Request,
+    res: Response,
+    id: string,
+    action: 'approve' | 'reject' | null,
+    token: string
+  ): void {
+    // Never mutate state on HEAD requests (protects against email link scanners / prefetchers)
+    if (req.method === 'HEAD') {
+      res.status(200).end();
+      return;
+    }
+
+    const publicCommentsHref = `${BASE_PATH}/#komentar-publik`;
+    const moderationHref = `${BASE_PATH}/#moderasi`;
+
+    if (!id || !action || !token) {
+      res.status(400).type('html').send(
+        renderModerationPage({
+          status: 400,
+          kicker: 'Moderasi Komentar',
+          title: 'Tautan Moderasi Tidak Lengkap',
+          bodyHtml:
+            '<p style="margin:0;font-size:14px;line-height:1.55;color:#c2e1d2;">Pastikan Anda membuka seluruh tautan dari email tanpa terpotong, atau gunakan panel moderasi.</p>',
+          portfolioHref: moderationHref,
+          ctaLabel: 'Buka Panel Moderasi',
+        })
+      );
+      return;
+    }
+
+    if (!store.verifyModerationToken(id, action, token)) {
+      res.status(403).type('html').send(
+        renderModerationPage({
+          status: 403,
+          kicker: 'Moderasi Komentar',
+          title: 'Token Moderasi Tidak Sah',
+          bodyHtml:
+            '<p style="margin:0;font-size:14px;line-height:1.55;color:#c2e1d2;">Tautan ini tidak cocok dengan komentar yang tersimpan. Anda tetap dapat menyetujui komentar melalui panel moderasi pemilik.</p>',
+          portfolioHref: moderationHref,
+          ctaLabel: 'Buka Panel Moderasi',
+        })
+      );
+      return;
+    }
+
+    const updated = store.moderateComment(id, action);
+    if (!updated) {
+      res.status(404).type('html').send(
+        renderModerationPage({
+          status: 404,
+          kicker: 'Moderasi Komentar',
+          title: 'Komentar Tidak Ditemukan',
+          bodyHtml:
+            '<p style="margin:0;font-size:14px;line-height:1.55;color:#c2e1d2;">Komentar mungkin sudah dihapus sebelumnya.</p>',
+          portfolioHref: publicCommentsHref,
+          ctaLabel: 'Kembali ke Portofolio',
+        })
+      );
+      return;
+    }
+
+    const isApprove = action === 'approve';
+    const title = isApprove
+      ? 'Komentar Disetujui & Tampil di Publik'
+      : 'Komentar Ditolak / Disembunyikan';
+    const statusNote = isApprove
+      ? 'Komentar ini kini sudah muncul di daftar Komentar Publik portofolio. Email pengirim tetap privat.'
+      : 'Komentar ini disembunyikan dan tidak ditampilkan ke pengunjung publik.';
+
+    res.status(200).type('html').send(
+      renderModerationPage({
+        status: 200,
+        kicker: `Moderasi Portofolio · ${OWNER_EMAIL}`,
+        title,
+        bodyHtml: `
+          <div style="background:#071e14;border:1px solid rgba(207,238,224,0.16);border-radius:6px;padding:14px 16px;margin:0 0 14px;">
+            <p style="margin:0 0 6px;font-size:14px;color:#eef7f2;"><strong>${escapeHtml(updated.fullName)}</strong> · <span style="color:#9ec0b0;">${escapeHtml(updated.project)}</span></p>
+            <p style="margin:0;font-size:13.5px;line-height:1.55;color:#d6eee3;white-space:pre-wrap;word-break:break-word;">${escapeHtml(updated.message)}</p>
+          </div>
+          <p style="margin:0;font-size:12.5px;line-height:1.5;color:#9ec0b0;">${escapeHtml(statusNote)}</p>
+        `,
+        portfolioHref: publicCommentsHref,
+        ctaLabel: isApprove ? 'Lihat di Komentar Publik' : 'Kembali ke Portofolio',
+      })
+    );
+  }
+
+  // Clean path-based one-click email moderation routes (email-client & FormSubmit safe)
+  router.get('/acc/:id/:token', (req, res) => {
+    handleSignedEmailModeration(req, res, String(req.params.id || ''), 'approve', String(req.params.token || ''));
+  });
+
+  router.get('/tolak/:id/:token', (req, res) => {
+    handleSignedEmailModeration(req, res, String(req.params.id || ''), 'reject', String(req.params.token || ''));
+  });
+
+  // Backwards-compatible query-based signed email moderation link
   router.get('/moderate', (req, res) => {
     const id = typeof req.query.id === 'string' ? req.query.id : '';
     const action = req.query.action === 'approve' || req.query.action === 'reject' ? req.query.action : null;
     const token = typeof req.query.token === 'string' ? req.query.token : '';
-
-    if (!id || !action || !token) {
-      res.status(400).type('html').send('<h2>Tautan moderasi tidak valid.</h2>');
-      return;
-    }
-    if (!store.verifyModerationToken(id, action, token)) {
-      res.status(403).type('html').send('<h2>Token moderasi tidak sah.</h2>');
-      return;
-    }
-    const updated = store.moderateComment(id, action);
-    if (!updated) {
-      res.status(404).type('html').send('<h2>Komentar tidak ditemukan.</h2>');
-      return;
-    }
-
-    const label = action === 'approve' ? 'Disetujui & Ditampilkan di Daftar Publik' : 'Ditolak / Diarsipkan';
-    res.status(200).type('html').send(`<!doctype html>
-<html lang="id"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Moderasi Komentar</title></head>
-<body style="font-family:Inter,Arial,sans-serif;background:#062116;color:#f3faf6;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;">
-  <div style="max-width:480px;background:#0c2e1f;border:1px solid rgba(207,238,224,0.22);border-radius:12px;padding:24px;">
-    <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#9edbc0;">Moderasi Portofolio · ${escapeHtml(OWNER_EMAIL)}</p>
-    <h1 style="margin:0 0 12px;font-size:20px;">${escapeHtml(label)}</h1>
-    <p style="margin:0 0 8px;font-size:14px;color:#d6eee3;"><strong>${escapeHtml(updated.fullName)}</strong> · ${escapeHtml(updated.project)}</p>
-    <p style="margin:0 0 16px;font-size:13px;line-height:1.55;color:#c2e1d2;white-space:pre-wrap;">${escapeHtml(updated.message)}</p>
-    <p style="margin:0;font-size:12px;color:#8db5a2;">Email pengirim tetap privat dan tidak pernah tampil di publik.</p>
-  </div>
-</body></html>`);
+    handleSignedEmailModeration(req, res, id, action, token);
   });
 
   // --- Owner Moderator Auth & Live Moderation Panel (in-memory Bearer token) ---
@@ -454,7 +596,20 @@ function buildCommentsRouter(): express.Router {
       res.status(404).json({ error: 'Komentar tidak ditemukan.' });
       return;
     }
-    res.json({ ok: true, comment: updated });
+    res.json({
+      ok: true,
+      comment: {
+        id: updated.id,
+        fullName: updated.fullName,
+        email: updated.email,
+        project: updated.project,
+        message: updated.message,
+        pageUrl: updated.pageUrl,
+        createdAt: updated.createdAt,
+        status: updated.status,
+        moderatedAt: updated.moderatedAt,
+      },
+    });
   });
 
   return router;

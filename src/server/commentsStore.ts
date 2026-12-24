@@ -11,6 +11,13 @@ import {
 
 export interface StoredComment extends RawStoredComment {
   moderatedAt?: string;
+  approveTokenHash?: string;
+  rejectTokenHash?: string;
+}
+
+export interface ModerationTokenPair {
+  approveToken: string;
+  rejectToken: string;
 }
 
 export interface StoredAdminCredential {
@@ -81,6 +88,10 @@ export function generateSecureSixDigitOtp(): string {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
+export function generateCompactModerationToken(): string {
+  return crypto.randomBytes(24).toString('base64url');
+}
+
 export class CommentsStore {
   private readonly filePath: string;
   private readonly signingSecret: string;
@@ -141,9 +152,19 @@ export class CommentsStore {
     return result;
   }
 
-  getAllCommentsForAdmin(limit = 100): Array<StoredComment & { name: string; initials: string }> {
+  getAllCommentsForAdmin(
+    limit = 100
+  ): Array<Omit<StoredComment, 'approveTokenHash' | 'rejectTokenHash'> & { name: string; initials: string }> {
     return this.db.comments.slice(0, limit).map(c => ({
-      ...c,
+      id: c.id,
+      fullName: c.fullName,
+      email: c.email,
+      project: c.project,
+      message: c.message,
+      pageUrl: c.pageUrl,
+      createdAt: c.createdAt,
+      status: c.status,
+      moderatedAt: c.moderatedAt,
       name: c.fullName,
       initials: getInitials(c.fullName),
     }));
@@ -233,7 +254,21 @@ export class CommentsStore {
     return { ok: true, comment };
   }
 
-  createModerationTokens(commentId: string): { approveToken: string; rejectToken: string } {
+  /**
+   * Generates compact URL-safe moderation tokens for a comment and persists ONLY their
+   * SHA-256 hashes on the stored comment record so email approve/reject links continue to
+   * work reliably even after server restarts when MODERATOR_SECRET is not set.
+   */
+  createModerationTokens(commentId: string): ModerationTokenPair {
+    const approveToken = generateCompactModerationToken();
+    const rejectToken = generateCompactModerationToken();
+    const target = this.db.comments.find(c => c.id === commentId);
+    if (target) {
+      target.approveTokenHash = sha256Hex(`approve:${commentId}:${approveToken}`);
+      target.rejectTokenHash = sha256Hex(`reject:${commentId}:${rejectToken}`);
+      this.persist();
+      return { approveToken, rejectToken };
+    }
     return {
       approveToken: hmacSha256Hex(this.signingSecret, `${commentId}:approve`),
       rejectToken: hmacSha256Hex(this.signingSecret, `${commentId}:reject`),
@@ -241,8 +276,17 @@ export class CommentsStore {
   }
 
   verifyModerationToken(commentId: string, action: 'approve' | 'reject', token: string): boolean {
-    const expected = hmacSha256Hex(this.signingSecret, `${commentId}:${action}`);
-    return timingSafeEqualString(token, expected);
+    if (!commentId || !token || token.length > 128) return false;
+    const target = this.db.comments.find(c => c.id === commentId);
+    if (target) {
+      const storedHash = action === 'approve' ? target.approveTokenHash : target.rejectTokenHash;
+      if (storedHash) {
+        const candidateHash = sha256Hex(`${action}:${commentId}:${token}`);
+        if (timingSafeEqualString(candidateHash, storedHash)) return true;
+      }
+    }
+    const expectedHmac = hmacSha256Hex(this.signingSecret, `${commentId}:${action}`);
+    return timingSafeEqualString(token, expectedHmac);
   }
 
   moderateComment(commentId: string, action: 'approve' | 'reject'): StoredComment | null {

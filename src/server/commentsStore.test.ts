@@ -29,22 +29,35 @@ test('CommentsStore persists comments, strips emails publicly, and moderates wit
     // Still hidden from public before approval
     assert.equal(store.getPublicComments().length, 0);
 
-    // HMAC token verification
+    // Persistent per-comment token verification
     const { approveToken, rejectToken } = store.createModerationTokens(pending.id);
     assert.equal(store.verifyModerationToken(pending.id, 'approve', approveToken), true);
     assert.equal(store.verifyModerationToken(pending.id, 'approve', rejectToken), false);
     assert.equal(store.verifyModerationToken(pending.id, 'approve', 'tampered'), false);
 
-    // Approve -> persists to disk and appears publicly WITHOUT email
-    const approved = store.moderateComment(pending.id, 'approve');
+    // Simulate full server restart with a brand new random signing secret (no MODERATOR_SECRET env)
+    const afterRestart = new CommentsStore(dir);
+    assert.equal(afterRestart.verifyModerationToken(pending.id, 'approve', approveToken), true);
+    assert.equal(afterRestart.verifyModerationToken(pending.id, 'reject', rejectToken), true);
+    assert.equal(afterRestart.verifyModerationToken(pending.id, 'approve', rejectToken), false);
+
+    // Approve after restart -> persists to disk and appears publicly WITHOUT email or token hashes
+    const approved = afterRestart.moderateComment(pending.id, 'approve');
     assert.equal(approved?.status, 'approved');
 
-    // Reload from disk in a new store instance to prove real persistence
-    const reloaded = new CommentsStore(dir, 'test-signing-secret');
+    // Reload from disk in another fresh store instance to prove real persistence
+    const reloaded = new CommentsStore(dir);
     const pub = reloaded.getPublicComments();
     assert.equal(pub.length, 1);
     assert.equal(pub[0].name, 'Alya Putri');
     assert.equal('email' in pub[0], false);
+    assert.equal('approveTokenHash' in pub[0], false);
+
+    // Admin list must also omit internal token hashes
+    const adminList = reloaded.getAllCommentsForAdmin();
+    assert.equal(adminList.length, 1);
+    assert.equal('approveTokenHash' in adminList[0], false);
+    assert.equal('rejectTokenHash' in adminList[0], false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
