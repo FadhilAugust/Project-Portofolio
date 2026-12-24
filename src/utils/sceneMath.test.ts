@@ -79,12 +79,25 @@ test('computePose frames Hero and zooms into laptop screen on Page 2 across desk
   assert.equal(isCompactViewport(834, 1194), true);
   assert.equal(isCompactViewport(390, 844), true);
 
+  const deskHeroWide = computePose('hero', 1280, 680);
+  assert.equal(deskHeroWide.mobile, false);
+  assert.equal(deskHeroWide.y, 0);
+  // Full 810px vertical frame must fit inside H=680 so pants/jeans are never cut off on wide desktops
+  assert.ok(Math.abs(FRAME_HEIGHT * deskHeroWide.s - 680) < 0.01);
+
   const deskCase = computePose('case', 1440, 900);
   assert.equal(deskCase.mobile, false);
   assert.equal(deskCase.y, 0);
-  assert.equal(CASE_CUT_SCALE, 2.6);
+  assert.equal(CASE_CUT_SCALE, 3.05);
 
   const caseScreen = getCaseScreenRect();
+  const cutOrigin = {
+    x: CUT_BOX.left + (CUT_BOX.width * CUT_ORIGIN_X_PCT) / 100,
+    y: CUT_BOX.top + (CUT_BOX.height * CUT_ORIGIN_Y_PCT) / 100,
+  };
+  // Verify chin/face (y <= 280 in hero frame) stays strictly off-screen above (y < 0) on desktop Page 2
+  const chinCasePt = applyTransformPoint({ x: 720, y: 280 }, getCaseCutTransform(), cutOrigin);
+  assert.ok(deskCase.y + chinCasePt.y * deskCase.s < -100, `Desktop Page 2 chin must be well off-screen above, got ${deskCase.y + chinCasePt.y * deskCase.s}`);
 
   for (const [W, H, tH, dH] of [
     [768, 1024, 152, 60],
@@ -97,20 +110,26 @@ test('computePose frames Hero and zooms into laptop screen on Page 2 across desk
     // Tall studio plate top must reach <= 0 (zero top horizontal seam!)
     const heroPlateTop = hero.y + PLATE_BOX.top * hero.s;
     assert.ok(heroPlateTop <= 0, `Hero ${W}x${H} plate top must cover y=0, got ${heroPlateTop}`);
+    // Enlarged mobile/tablet hero keeps full portrait generous while keeping bottom anchored
+    assert.ok(hero.y + FRAME_HEIGHT * hero.s >= H - 1, `Hero ${W}x${H} bottom must stay anchored to viewport bottom`);
 
     const c = computePose('case', W, H, tH, dH);
     assert.equal(c.mobile, true);
-    // Page 2 zooms into the laptop screen: rendered screen width fills 75%-92% of viewport width
+    // Page 2 zooms into the laptop screen: rendered screen width fills 80%-97% of viewport width
     // and sits cleanly inside viewport vertically between top UI and bottom controls
     const screenW = caseScreen.width * c.s;
     const screenTop = c.y + caseScreen.top * c.s;
     const screenBot = c.y + (caseScreen.top + caseScreen.height) * c.s;
     assert.ok(
-      screenW >= W * 0.72 && screenW <= W * 0.94,
-      `Case ${W}x${H} zoomed screen width ${screenW} should fill 72%-94% of ${W}`
+      screenW >= W * 0.78 && screenW <= W * 0.97,
+      `Case ${W}x${H} zoomed screen width ${screenW} should fill 78%-97% of ${W}`
     );
-    assert.ok(screenTop >= 250, `Case ${W}x${H} screenTop=${screenTop} must sit below top ticket/desc`);
-    assert.ok(screenBot <= H - 80, `Case ${W}x${H} screenBot=${screenBot} must sit above bottom nav`);
+    assert.ok(screenTop >= 220, `Case ${W}x${H} screenTop=${screenTop} must sit below top ticket/desc`);
+    assert.ok(screenBot <= H - 70, `Case ${W}x${H} screenBot=${screenBot} must sit above bottom nav`);
+
+    // Eyes (y = 175 in hero frame) must stay off-screen above (y <= 0) on mobile & tablet Page 2
+    const eyesCasePt = applyTransformPoint({ x: 720, y: 175 }, getCaseCutTransform(), cutOrigin);
+    assert.ok(c.y + eyesCasePt.y * c.s <= 10, `Case ${W}x${H} eyes must not peek above top edge, got ${c.y + eyesCasePt.y * c.s}`);
 
     // Plate top & bottom on Page 2 must cover full viewport with zero seams
     const casePlateTop = c.y + applyTransformPoint({ x: 0, y: PLATE_BOX.top }, CASE_PLATE_TRANSFORMS[0], PLATE_ORIGIN).y * c.s;

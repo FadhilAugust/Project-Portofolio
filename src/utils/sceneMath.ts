@@ -108,13 +108,14 @@ export function getRectCenter(r: Rect): Point {
  */
 export const CASE_SCREEN_CENTER: Point = {
   x: FRAME_WIDTH / 2,
-  y: 368,
+  y: 358,
 };
 
 /**
  * Scale factor zooming the full uncropped person (.cut) smoothly into the laptop screen on Page 2.
+ * Large enough that the face and neck stay completely off-screen above across all desktop aspect ratios.
  */
-export const CASE_CUT_SCALE = 2.6;
+export const CASE_CUT_SCALE = 3.05;
 
 /**
  * Exact Page 2 (.screen) box in 1440x810 frame coordinates, locked 0.00px to the zoomed .cut laptop bezel
@@ -181,9 +182,9 @@ export const PLATE_ORIGIN: Point = {
  * while maintaining seamless deep-green wall coverage edge-to-edge across all viewports.
  */
 export const CASE_PLATE_TRANSFORMS: readonly Transform2D[] = [
-  { tx: -760, ty: 24, scale: 1.26 },
-  { tx: -840, ty: 28, scale: 1.28 },
-  { tx: -720, ty: 20, scale: 1.24 },
+  { tx: -760, ty: 150, scale: 1.38 },
+  { tx: -840, ty: 160, scale: 1.40 },
+  { tx: -720, ty: 140, scale: 1.36 },
 ];
 
 export function getCasePlateTransform(caseIndex: number): Transform2D {
@@ -228,8 +229,11 @@ export function isCompactViewport(W: number, H: number): boolean {
 
 /**
  * Compute stage frame pose for desktop landscape vs mobile & portrait tablet viewports.
- * On compact/portrait viewports, BOTH Hero and Page 2 frame the FULL person (head to jeans)
- * without mid-air horizontal clipping.
+ * - Desktop Hero: fits full 810px vertical frame height so head and jeans stay consistently visible
+ *   without clipping the pants on wider/shorter desktop browser windows.
+ * - Desktop Case: covers viewport while zooming closely into the laptop so face/head stay off-screen.
+ * - Compact Hero: larger commanding portrait scale on mobile and tablet.
+ * - Compact Case: zooms closely into the laptop screen so face/eyes stay above the viewport/ticket.
  */
 export function computePose(
   mode: 'hero' | 'case',
@@ -240,33 +244,41 @@ export function computePose(
 ): PoseResult {
   const compact = isCompactViewport(W, H);
   if (!compact) {
+    if (mode === 'hero') {
+      const s = H / FRAME_HEIGHT;
+      const x = (W - FRAME_WIDTH * s) / 2;
+      return { x, y: 0, s, W, H, mobile: false };
+    }
     const cover = Math.max(W / FRAME_WIDTH, H / FRAME_HEIGHT);
     const x = (W - FRAME_WIDTH * cover) / 2;
-    const y = mode === 'hero' ? 0 : (H - FRAME_HEIGHT * cover) / 2;
+    const y = (H - FRAME_HEIGHT * cover) / 2;
     return { x, y, s: cover, W, H, mobile: false };
   }
 
   if (mode === 'hero') {
-    const s = Math.min(W / 600, (0.64 * H) / FRAME_HEIGHT);
+    const s =
+      W >= 640
+        ? Math.min(W / 460, (0.77 * H) / FRAME_HEIGHT)
+        : Math.min(W / 440, (0.78 * H) / FRAME_HEIGHT);
     const x = W / 2 - 720 * s;
-    const y = H - 800 * s;
+    const y = H - 810 * s;
     return { x, y, s, W, H, mobile: true };
   }
 
   // Page 2 (Case) on mobile & portrait tablet: ZOOM right into the laptop screen so the portfolio video
-  // fills ~84-88% of viewport width cleanly between the top ticket/description and bottom controls,
-  // while keeping the full uncropped person (.cut) naturally extending past viewport edges.
+  // fills ~92-95% of viewport width cleanly between the top ticket/description and bottom controls,
+  // pushing the face/eyes cleanly off-screen above.
   const caseScreen = getCaseScreenRect();
   const caseCenter = getRectCenter(caseScreen);
   const topMargin = W >= 640 ? 64 : 52;
-  const uiTop = topMargin + ticketHeight + 12 + Math.max(52, descHeight) + 16;
-  const bottomReserve = W >= 640 ? 104 : 92;
+  const uiTop = topMargin + ticketHeight + 12 + Math.max(48, descHeight) + 12;
+  const bottomReserve = W >= 640 ? 96 : 86;
   const availH = Math.max(220, H - uiTop - bottomReserve);
-  const availCenterY = uiTop + availH / 2;
-  const targetWidthRatio = W >= 640 ? 0.84 : 0.88;
+  const availCenterY = uiTop + availH * (W >= 640 ? 0.48 : 0.44);
+  const targetWidthRatio = W >= 640 ? 0.92 : 0.95;
   const sHoriz = (W * targetWidthRatio) / caseScreen.width;
-  const sVert = (availH * 0.72) / caseScreen.height;
-  const s = Math.max(0.48, Math.min(sHoriz, sVert));
+  const sVert = (availH * 0.84) / caseScreen.height;
+  const s = Math.max(0.42, Math.min(sHoriz, sVert));
   const x = W / 2 - caseCenter.x * s;
   const y = availCenterY - caseCenter.y * s;
   return { x, y, s, W, H, mobile: true };
