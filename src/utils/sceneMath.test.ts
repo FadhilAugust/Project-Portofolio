@@ -88,16 +88,16 @@ test('computePose frames Hero and zooms into laptop screen on Page 2 across desk
   const deskCase = computePose('case', 1440, 900);
   assert.equal(deskCase.mobile, false);
   assert.equal(deskCase.y, 0);
-  assert.equal(CASE_CUT_SCALE, 3.05);
+  assert.equal(CASE_CUT_SCALE, 2.38);
 
   const caseScreen = getCaseScreenRect();
   const cutOrigin = {
     x: CUT_BOX.left + (CUT_BOX.width * CUT_ORIGIN_X_PCT) / 100,
     y: CUT_BOX.top + (CUT_BOX.height * CUT_ORIGIN_Y_PCT) / 100,
   };
-  // Verify chin/face (y <= 280 in hero frame) stays strictly off-screen above (y < 0) on desktop Page 2
-  const chinCasePt = applyTransformPoint({ x: 720, y: 280 }, getCaseCutTransform(), cutOrigin);
-  assert.ok(deskCase.y + chinCasePt.y * deskCase.s < -100, `Desktop Page 2 chin must be well off-screen above, got ${deskCase.y + chinCasePt.y * deskCase.s}`);
+  // Verify neck bottom (y = 297 in hero frame) stays strictly off-screen above (y <= 0) on desktop Page 2
+  const neckCasePt = applyTransformPoint({ x: 720, y: 297 }, getCaseCutTransform(), cutOrigin);
+  assert.ok(deskCase.y + neckCasePt.y * deskCase.s < -100, `Desktop Page 2 neck must stay well off-screen above, got ${deskCase.y + neckCasePt.y * deskCase.s}`);
 
   for (const [W, H, tH, dH] of [
     [768, 1024, 152, 60],
@@ -115,21 +115,21 @@ test('computePose frames Hero and zooms into laptop screen on Page 2 across desk
 
     const c = computePose('case', W, H, tH, dH);
     assert.equal(c.mobile, true);
-    // Page 2 zooms into the laptop screen: rendered screen width fills 80%-97% of viewport width
-    // and sits cleanly inside viewport vertically between top UI and bottom controls
     const screenW = caseScreen.width * c.s;
     const screenTop = c.y + caseScreen.top * c.s;
     const screenBot = c.y + (caseScreen.top + caseScreen.height) * c.s;
+    const isTab = W >= 640;
     assert.ok(
-      screenW >= W * 0.78 && screenW <= W * 0.97,
-      `Case ${W}x${H} zoomed screen width ${screenW} should fill 78%-97% of ${W}`
+      isTab ? screenW >= W * 0.85 && screenW <= W * 0.98 : screenW >= W * 0.72 && screenW <= W * 0.86,
+      `Case ${W}x${H} zoomed screen width ${screenW} out of expected range for W=${W}`
     );
     assert.ok(screenTop >= 220, `Case ${W}x${H} screenTop=${screenTop} must sit below top ticket/desc`);
     assert.ok(screenBot <= H - 70, `Case ${W}x${H} screenBot=${screenBot} must sit above bottom nav`);
 
-    // Eyes (y = 175 in hero frame) must stay off-screen above (y <= 0) on mobile & tablet Page 2
-    const eyesCasePt = applyTransformPoint({ x: 720, y: 175 }, getCaseCutTransform(), cutOrigin);
-    assert.ok(c.y + eyesCasePt.y * c.s <= 10, `Case ${W}x${H} eyes must not peek above top edge, got ${c.y + eyesCasePt.y * c.s}`);
+    if (isTab) {
+      // On portrait tablet, neck (y = 297 in hero frame) stays strictly off-screen above y=0
+      assert.ok(c.y + neckCasePt.y * c.s <= 0, `Case ${W}x${H} neck must stay off-screen above y=0, got ${c.y + neckCasePt.y * c.s}`);
+    }
 
     // Plate top & bottom on Page 2 must cover full viewport with zero seams
     const casePlateTop = c.y + applyTransformPoint({ x: 0, y: PLATE_BOX.top }, CASE_PLATE_TRANSFORMS[0], PLATE_ORIGIN).y * c.s;

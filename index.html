@@ -1170,6 +1170,33 @@
         }
       }
 
+      /* Mobile (< 640px) Slide 2: keep entire laptop & hands uncropped while smoothly
+         dissolving face/neck/collar into the deep emerald studio wall behind the ticket */
+      @media (max-width: 639px) {
+        body.is-case .cut {
+          -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            transparent 37%,
+            rgba(0, 0, 0, 0.85) 44%,
+            #000 49%,
+            #000 100%
+          );
+          mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            transparent 37%,
+            rgba(0, 0, 0, 0.85) 44%,
+            #000 49%,
+            #000 100%
+          );
+        }
+      }
+
+      body.comments-open {
+        touch-action: auto;
+      }
+
       /* Portrait Tablet refinements (640px..1024px portrait) */
       @media (min-width: 640px) and (max-width: 820px), (min-width: 640px) and (max-width: 1024px) and (orientation: portrait) {
         .tag {
@@ -1419,6 +1446,8 @@
       </button>
     </div>
 
+    <div id="commentsMount"></div>
+
     <script type="module">
       import {
         HD_BOX,
@@ -1443,6 +1472,7 @@
         stepCardPhysics,
       } from '/src/utils/cardPhysics.ts';
       import { createBadge3DController } from '/src/utils/badge3d.ts';
+      import { initCommentsWidget } from '/src/comments/commentsWidget.ts';
       import plateUrl from '/src/assets/images/studio_desk_plate_tall.jpg';
       import caseBgUrl from '/src/assets/images/case_plate_bg.jpg';
       import casePlateUrl from '/src/assets/images/exact_case_laptop.png';
@@ -2340,7 +2370,7 @@
 
         // Subtle pointer depth parallax on desktop (Hero & Page 2)
         window.addEventListener('pointermove', e => {
-          if (RM || busy || isMobile() || cardPhys.dragging) return;
+          if (RM || busy || isMobile() || cardPhys.dragging || document.body.classList.contains('comments-open')) return;
           const nx = (e.clientX / window.innerWidth) * 2 - 1;
           const ny = (e.clientY / window.innerHeight) * 2 - 1;
           if (mode === 'hero') {
@@ -2762,16 +2792,39 @@
           renderBadgeRigs();
         });
 
+        // Visitor Comments / Pesan Pengunjung drawer (Live API + real email to fadhilnadif46@gmail.com)
+        const commentsMountEl = document.getElementById('commentsMount');
+        const commentsWidget = commentsMountEl
+          ? initCommentsWidget(commentsMountEl, {
+              apiEndpoint: '',
+              ownerEmail: 'fadhilnadif46@gmail.com',
+              showPublicComments: true,
+              projects: ['Studio Hero', ...CASES.map(c => c.title)],
+              getCurrentProject: () => (mode === 'case' && CASES[cur] ? CASES[cur].title : 'Studio Hero'),
+            })
+          : null;
+
+        const isCommentsEvent = e =>
+          document.body.classList.contains('comments-open') ||
+          (e && e.target instanceof Element && Boolean(e.target.closest('#commentsMount')));
+
         // Click handlers
         btnStudio.addEventListener('click', toHero);
         btnLogo.addEventListener('click', toHero);
         btnPortfolio.addEventListener('click', toCase);
-        linkContacts.addEventListener('click', e => e.preventDefault());
-        linkDiscuss.addEventListener('click', e => e.preventDefault());
+        linkContacts.addEventListener('click', e => {
+          e.preventDefault();
+          if (commentsWidget) commentsWidget.open('list');
+        });
+        linkDiscuss.addEventListener('click', e => {
+          e.preventDefault();
+          if (commentsWidget) commentsWidget.open('write');
+        });
         btnPrev.addEventListener('click', prevCase);
         btnNext.addEventListener('click', nextCase);
         screenHit.addEventListener('click', nextCase);
         screenHit.addEventListener('keydown', e => {
+          if (isCommentsEvent(e)) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             nextCase();
@@ -2782,6 +2835,7 @@
         window.addEventListener(
           'wheel',
           e => {
+            if (isCommentsEvent(e)) return;
             e.preventDefault();
             const now = Date.now();
             if (busy || now < wheelLock || Math.abs(e.deltaY) < 18) return;
@@ -2802,6 +2856,7 @@
         window.addEventListener(
           'touchstart',
           e => {
+            if (isCommentsEvent(e)) return;
             if (e.touches.length !== 1) return;
             touchX = e.touches[0].clientX;
             touchY = e.touches[0].clientY;
@@ -2811,6 +2866,7 @@
         window.addEventListener(
           'touchmove',
           e => {
+            if (isCommentsEvent(e)) return;
             e.preventDefault();
           },
           { passive: false }
@@ -2818,6 +2874,7 @@
         window.addEventListener(
           'touchend',
           e => {
+            if (isCommentsEvent(e)) return;
             if (busy || !e.changedTouches.length) return;
             const dx = e.changedTouches[0].clientX - touchX;
             const dy = e.changedTouches[0].clientY - touchY;
@@ -2838,6 +2895,7 @@
 
         // Keyboard
         window.addEventListener('keydown', e => {
+          if (isCommentsEvent(e)) return;
           if (e.metaKey || e.ctrlKey || e.altKey) return;
           const k = e.key;
           const isSpace = e.code === 'Space' || k === ' ';

@@ -1,0 +1,23 @@
+# Cloudflare Worker configuration for Portfolio Visitor Comments
+# Deploy with: npx wrangler deploy --config worker/wrangler.toml
+
+name = "augusta-portfolio-comments"
+main = "comments-worker.js"
+compatibility_date = "2025-02-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://fadhilaugust.github.io"
+OWNER_EMAIL = "fadhilnadif46@gmail.com"
+FROM_EMAIL = "Augusta Portfolio <onboarding@resend.dev>"
+# Ganti dengan URL Worker hasil deploy, mis. https://augusta-portfolio-comments.<subdomain>.workers.dev
+PUBLIC_BASE_URL = "YOUR_API_KEY_OR_ENDPOINT"
+
+# Buat KV namespace dulu via: npx wrangler kv namespace create COMMENTS_KV
+# Lalu tempel ID yang dihasilkan di bawah ini:
+[[kv_namespaces]]
+binding = "COMMENTS_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Simpan secret berikut via CLI (JANGAN pernah tulis langsung di file ini / Git):
+#   npx wrangler secret put RESEND_API_KEY --config worker/wrangler.toml
+#   npx wrangler secret put MODERATOR_SECRET --config worker/wrangler.toml

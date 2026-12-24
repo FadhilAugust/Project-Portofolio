@@ -108,14 +108,14 @@ export function getRectCenter(r: Rect): Point {
  */
 export const CASE_SCREEN_CENTER: Point = {
   x: FRAME_WIDTH / 2,
-  y: 358,
+  y: 372,
 };
 
 /**
  * Scale factor zooming the full uncropped person (.cut) smoothly into the laptop screen on Page 2.
- * Large enough that the face and neck stay completely off-screen above across all desktop aspect ratios.
+ * Balanced desktop framing with breathing room around the laptop & hands while keeping the neck off-screen.
  */
-export const CASE_CUT_SCALE = 3.05;
+export const CASE_CUT_SCALE = 2.38;
 
 /**
  * Exact Page 2 (.screen) box in 1440x810 frame coordinates, locked 0.00px to the zoomed .cut laptop bezel
@@ -231,9 +231,9 @@ export function isCompactViewport(W: number, H: number): boolean {
  * Compute stage frame pose for desktop landscape vs mobile & portrait tablet viewports.
  * - Desktop Hero: fits full 810px vertical frame height so head and jeans stay consistently visible
  *   without clipping the pants on wider/shorter desktop browser windows.
- * - Desktop Case: covers viewport while zooming closely into the laptop so face/head stay off-screen.
+ * - Desktop Case: covers viewport with comfortable laptop framing while keeping neck/face off-screen.
  * - Compact Hero: larger commanding portrait scale on mobile and tablet.
- * - Compact Case: zooms closely into the laptop screen so face/eyes stay above the viewport/ticket.
+ * - Compact Case: zooms closely into the laptop screen so the neck and face stay strictly above y = 0.
  */
 export function computePose(
   mode: 'hero' | 'case',
@@ -265,21 +265,48 @@ export function computePose(
     return { x, y, s, W, H, mobile: true };
   }
 
-  // Page 2 (Case) on mobile & portrait tablet: ZOOM right into the laptop screen so the portfolio video
-  // fills ~92-95% of viewport width cleanly between the top ticket/description and bottom controls,
-  // pushing the face/eyes cleanly off-screen above.
+  // Page 2 (Case) on mobile & portrait tablet:
+  // Zoom in deeply enough that the neck & collar (hero y <= 315) stay completely off-screen above (y <= 0),
+  // anchoring the laptop screen right below the top ticket/description with crisp spacing above bottom controls.
   const caseScreen = getCaseScreenRect();
   const caseCenter = getRectCenter(caseScreen);
-  const topMargin = W >= 640 ? 64 : 52;
-  const uiTop = topMargin + ticketHeight + 12 + Math.max(48, descHeight) + 12;
-  const bottomReserve = W >= 640 ? 96 : 86;
+  const isTablet = W >= 640;
+  const topMargin = isTablet ? 64 : 52;
+  const uiTop = topMargin + ticketHeight + 12 + Math.max(44, descHeight) + (isTablet ? 14 : 10);
+  const bottomReserve = isTablet ? 96 : 82;
   const availH = Math.max(220, H - uiTop - bottomReserve);
-  const availCenterY = uiTop + availH * (W >= 640 ? 0.48 : 0.44);
-  const targetWidthRatio = W >= 640 ? 0.92 : 0.95;
-  const sHoriz = (W * targetWidthRatio) / caseScreen.width;
-  const sVert = (availH * 0.84) / caseScreen.height;
+
+  if (isTablet) {
+    const sHoriz = (W * 0.96) / caseScreen.width;
+    const sVert = (availH * 0.84) / caseScreen.height;
+    const s = Math.max(0.55, Math.min(sHoriz, sVert));
+    const screenH = caseScreen.height * s;
+    const screenTop = uiTop + Math.min(28, Math.max(8, (availH - screenH) * 0.16));
+    const screenCenterY = screenTop + screenH / 2;
+    return {
+      x: W / 2 - caseCenter.x * s,
+      y: screenCenterY - caseCenter.y * s,
+      s,
+      W,
+      H,
+      mobile: true,
+    };
+  }
+
+  // Mobile (< 640px): fit the ENTIRE laptop bezel, keyboard, and hands uncropped inside viewport width
+  // (screenW ~82% of W => full laptop + hands ~96% of W). CSS studio top-fade hides the neck/face cleanly above.
+  const sHoriz = (W * 0.82) / caseScreen.width;
+  const sVert = (availH * 0.68) / caseScreen.height;
   const s = Math.max(0.42, Math.min(sHoriz, sVert));
-  const x = W / 2 - caseCenter.x * s;
-  const y = availCenterY - caseCenter.y * s;
-  return { x, y, s, W, H, mobile: true };
+  const screenH = caseScreen.height * s;
+  const screenTop = uiTop + Math.max(12, (availH - screenH) * 0.34);
+  const screenCenterY = screenTop + screenH / 2;
+  return {
+    x: W / 2 - caseCenter.x * s,
+    y: screenCenterY - caseCenter.y * s,
+    s,
+    W,
+    H,
+    mobile: true,
+  };
 }
